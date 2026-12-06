@@ -4,6 +4,7 @@ import Panel from "@/components/ui/Panel";
 import QuantitySelector from "./QuantitySelector";
 import { SPIN_PACKAGES, type SpinPackageId } from "@/lib/spin-pricing";
 import { Ticket } from "lucide-react";
+import fun from "./BuySpinsFun.module.css";
 
 interface SpinSelectorPanelProps {
   packageId: SpinPackageId;
@@ -38,6 +39,7 @@ export default function SpinSelectorPanel({
           <h2 className="text-3xl font-black text-[#142A52]">
             Get Your Spins
           </h2>
+          <p className="text-sm font-semibold text-[#B89032]">The more you spin, the more chances to win!</p>
 
         </div>
 
@@ -57,7 +59,7 @@ export default function SpinSelectorPanel({
             aria-label={`${bundle.spins} spins for $${bundle.amount / 100}`}
             disabled={busy || remaining === null || remaining < bundle.spins}
             onClick={() => { setQuantity(bundle.spins); setPackageId(bundle.id); }}
-            className={`group relative isolate flex items-center justify-between gap-2 overflow-hidden rounded-2xl border px-2.5 py-5 text-left shadow-md transition duration-200 motion-safe:hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C9A44D] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 sm:px-7 sm:py-6 ${packageId === bundle.id ? "border-[#C9A44D] bg-gradient-to-br from-[#F8E5A3] via-[#E7C96D] to-[#D7AF4F] text-[#142A52] shadow-[#C9A44D]/20" : "border-[#365881] bg-gradient-to-br from-[#234F80] via-[#17375E] to-[#102A52] text-white hover:border-[#E7C96D] hover:shadow-lg"}`}>
+            className={`${fun.shine} ${fun.shineHover} group relative isolate flex items-center justify-between gap-2 overflow-hidden rounded-2xl border px-2.5 py-5 text-left shadow-md transition duration-200 motion-safe:hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C9A44D] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 sm:px-7 sm:py-6 ${packageId === bundle.id ? "border-[#C9A44D] bg-gradient-to-br from-[#F8E5A3] via-[#E7C96D] to-[#D7AF4F] text-[#142A52] shadow-[#C9A44D]/20" : "border-[#365881] bg-gradient-to-br from-[#234F80] via-[#17375E] to-[#102A52] text-white hover:border-[#E7C96D] hover:shadow-lg"}`}>
             <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
               <span className={`absolute -right-10 -top-16 h-40 w-48 -rotate-[28deg] rounded-[50%] border-[10px] ${packageId === bundle.id ? "border-[#102A52]/[0.05]" : "border-[#8DB9F4]/[0.08]"}`} />
               <span className={`absolute -right-8 -top-12 h-40 w-48 -rotate-[28deg] rounded-[50%] border ${packageId === bundle.id ? "border-[#102A52]/15" : "border-[#E7C96D]/25"}`} />

@@ -117,3 +117,79 @@
   .page [data-landing] a { transition: none; }
   .page [data-landing="step"]:hover { transform: none; }
 }
+
+/* ---------- Motion: a livelier landing page ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* Headline, tagline and buttons rise in one after another. */
+  .page [data-landing="hero"] h1 > span,
+  .page [data-landing="hero"] h1 + p,
+  .page [data-landing="hero"] h1 + p + div {
+    animation: riseIn .8s cubic-bezier(.2, .7, .2, 1) both;
+  }
+  .page [data-landing="hero"] h1 > span:last-child { animation-delay: .25s; }
+  .page [data-landing="hero"] h1 + p { animation-delay: .5s; }
+  .page [data-landing="hero"] h1 + p + div { animation-delay: .7s; }
+
+  /* A gold shimmer sweeps across "Win a Prize." */
+  .page [data-landing="hero"] h1 > span:last-child {
+    background: linear-gradient(100deg, #f0d47f 0%, #f0d47f 40%, #fff6d6 50%, #f0d47f 60%, #f0d47f 100%);
+    background-size: 250% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: riseIn .8s cubic-bezier(.2, .7, .2, 1) .25s both, shimmer 4s ease-in-out 1.2s infinite;
+  }
+
+  /* The "Spin the Wheel" button glows gently and shines. */
+  .page [data-landing="hero"] a[href="/spin"] {
+    position: relative;
+    overflow: hidden;
+    animation: glow 2.6s ease-in-out infinite;
+  }
+  .page [data-landing="hero"] a[href="/spin"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%);
+    transform: translateX(-120%);
+    animation: shine 3.5s ease-in-out 1.5s infinite;
+  }
+  .page [data-landing="hero"] a[href="/spin"]:hover { transform: translateY(-2px) scale(1.03); }
+
+  /* Steps icons bounce on hover. */
+  .page [data-landing="step"]:hover > :last-child > :first-child { animation: bounce .6s ease; }
+
+  /* Sections and cards fade up as you scroll to them (browsers that support it). */
+  @supports (animation-timeline: view()) {
+    .page [data-landing="about"],
+    .page [data-landing="step"],
+    .page [data-landing="actions"] > :last-child > a,
+    .page [data-landing="contact"] {
+      animation: riseIn linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes shimmer {
+  0%, 100% { background-position: 100% 0; }
+  50% { background-position: 0% 0; }
+}
+@keyframes glow {
+  0%, 100% { box-shadow: 0 4px 12px #c9a44d15, 0 0 0 0 rgba(231, 201, 109, .45); }
+  50% { box-shadow: 0 4px 12px #c9a44d15, 0 0 0 10px rgba(231, 201, 109, 0); }
+}
+@keyframes shine {
+  0% { transform: translateX(-120%); }
+  35%, 100% { transform: translateX(120%); }
+}
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-8px) rotate(-6deg); }
+  70% { transform: translateY(2px); }
+}

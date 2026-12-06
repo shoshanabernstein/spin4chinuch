@@ -29,6 +29,7 @@ type PrizeWheelProps = {
   onRotationUpdate: (angle: number) => void;
   onTick: () => void;
   onSpinComplete: () => void;
+  highlightIndex?: number | null;
 };
 
 const SIZE = 900;
@@ -58,7 +59,10 @@ export default function PrizeWheel({
   onRotationUpdate,
   onTick,
   onSpinComplete,
+  highlightIndex = null,
 }: PrizeWheelProps) {
+  // Slices pop onto the wheel one after another, finishing within about 1.2 seconds.
+  const dealStep = Math.min(70, 1200 / Math.max(prizes.length, 1));
   const slices = Math.max(prizes.length, 1);
   const angle = 360 / slices;
   const previousRotation = useRef(rotation);
@@ -79,7 +83,7 @@ export default function PrizeWheel({
           previousRotation.current = current;
           onRotationUpdate(current);
           if (spinning && !document.hidden && crossedWheelBoundary(previous, current, angle)) {
-            void pointerControls.start({ rotate: [0, -10, 0], transition: { duration: 0.075, ease: "easeOut" } });
+            void pointerControls.start({ rotate: [0, -3, 0], transition: { duration: 0.06, ease: "easeOut" } });
             onTick();
           }
         }}
@@ -91,9 +95,9 @@ export default function PrizeWheel({
         }}
         transition={
           spinPhase === "requesting"
-            ? { duration: 2.4, ease: "linear", repeat: Infinity }
+            ? { duration: 0.45, ease: "easeOut" }
             : spinPhase === "revealing"
-              ? { duration: 7.5, ease: [0.2, 0.6, 0.25, 1] }
+              ? { duration: 5.6, ease: [0.18, 0.62, 0.32, 1] }
               : { duration: 0.25, ease: "linear" }
         }
       >
@@ -176,12 +180,14 @@ export default function PrizeWheel({
                 startAngle={index * angle}
                 endAngle={(index + 1) * angle}
                 gradientIndex={prize.label === "?" ? 1 : prize.prize_id ? index % COLORS.length : COLORS.length}
+                highlighted={highlightIndex === index}
+                dealDelay={index * dealStep}
               />
             ))}
 
           {prizes.map((prize, index) => (
+            <g key={prize.id} className="wheel-deal" style={{ animationDelay: `${index * dealStep + 120}ms` }}>
             <WheelLabel
-              key={prize.id}
               label={prize.prize_id
                 ? getPrizeDisplay(prize.label, prize.sponsor_name).title
                 : prize.label.trim().toLowerCase() === "try again"
@@ -191,6 +197,7 @@ export default function PrizeWheel({
               angle={index * angle + angle / 2}
               sliceAngle={angle}
             />
+            </g>
           ))}
 
           {Array.from({ length: 32 }).map((_, index) => {

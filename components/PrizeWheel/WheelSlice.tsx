@@ -5,6 +5,8 @@ type WheelSliceProps = {
   endAngle: number;
   radius: number;
   gradientIndex: number;
+  highlighted?: boolean;
+  dealDelay?: number;
 };
 
 function polarToCartesian(
@@ -27,6 +29,8 @@ export default function WheelSlice({
   endAngle,
   radius,
   gradientIndex,
+  highlighted = false,
+  dealDelay = 0,
 }: WheelSliceProps)
 {
     const center = 450;
@@ -58,11 +62,16 @@ export default function WheelSlice({
   `;
 
     return (
-        <path
-            d={d}
-            fill={`url(#sliceGradient${gradientIndex})`}
-            stroke="#ffffff"
-            strokeWidth="3"
-        />
+        <g className="wheel-deal" style={{ animationDelay: `${dealDelay}ms` }}>
+            <path
+                d={d}
+                fill={`url(#sliceGradient${gradientIndex})`}
+                stroke="#ffffff"
+                strokeWidth="3"
+            />
+            {highlighted && (
+                <path d={d} fill="#FFF3BE" stroke="#F0D47F" strokeWidth="10" className="wheel-win-glow" />
+            )}
+        </g>
     );
 }

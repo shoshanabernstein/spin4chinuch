@@ -6,6 +6,7 @@ import { useDiscountBalance } from "@/components/useDiscountBalance";
 import { X } from "lucide-react";
 import { SOLD_OUT_MESSAGE } from "@/lib/spin-sales";
 import toast from "react-hot-toast";
+import fun from "@/components/buy-spins/BuySpinsFun.module.css";
 
 import { useSpinAvailability } from "@/components/useSpinAvailability";
 import { supabase } from "@/lib/supabase";
@@ -152,7 +153,7 @@ export default function BuySpinsPage() {
           {/* Purchase Section */}
           <section
             id="purchase"
-            className="grid gap-6 lg:grid-cols-2"
+            className={`grid gap-6 lg:grid-cols-2 ${fun.rise} ${fun.delay2}`}
           >
             <SpinSelectorPanel
               quantity={quantity}
@@ -176,10 +177,10 @@ export default function BuySpinsPage() {
           </section>
 
           {/* Refer a friend */}
-          <ReferralCard />
+          <div className={`${fun.rise} ${fun.delay3}`}><ReferralCard /></div>
 
           {/* Prize Carousel */}
-          <section id="prizes">
+          <section id="prizes" className={`${fun.rise} ${fun.delay4}`}>
             <PrizeCarousel prizes={prizes} />
           </section>
 

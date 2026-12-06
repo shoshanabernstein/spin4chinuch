@@ -2,6 +2,7 @@
 
 import Panel from "@/components/ui/Panel";
 import Button from "@/components/ui/Button";
+import fun from "./BuySpinsFun.module.css";
 
 interface OrderSummaryProps {
   quantity: number;
@@ -80,7 +81,7 @@ export default function OrderSummary({
           onClick={onStartCheckout}
           disabled={loading || Boolean(purchaseBlockedLabel) || quantity < 1}
           variant="gold"
-          className="w-full py-4 text-lg"
+          className={`w-full py-4 text-lg ${purchaseBlockedLabel || loading ? "" : `${fun.glow} ${fun.shine}`}`}
         >
 
           {purchaseBlockedLabel || (loading
@@ -89,7 +90,7 @@ export default function OrderSummary({
         </Button>
 
         <p className="text-center text-sm text-slate-500">
-          🔒 Payments are securely processed by Stripe.
+          Payments are securely processed by Stripe.
         </p>
 
       </div>

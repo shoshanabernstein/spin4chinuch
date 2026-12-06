@@ -1,6 +1,7 @@
 "use client";
 
 import { Minus, Plus } from "lucide-react";
+import fun from "./BuySpinsFun.module.css";
 
 interface QuantitySelectorProps {
   disabled?: boolean;
@@ -43,7 +44,7 @@ export default function QuantitySelector({
 
           <div
             key={quantity}
-            className="text-6xl font-black leading-none text-[#142A52]"
+            className={`text-6xl font-black leading-none text-[#142A52] ${fun.pop}`}
           >
             {quantity}
           </div>

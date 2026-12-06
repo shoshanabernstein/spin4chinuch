@@ -201,3 +201,31 @@
     animation: wheel-spin-label-pulse 2.6s ease-in-out infinite;
   }
 }
+
+/* Prize slices "dealt" onto the wheel one by one when the spin page opens. */
+@keyframes wheel-deal {
+  0% { opacity: 0; transform: scale(.4); }
+  70% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 1; transform: scale(1); }
+}
+/* The winning slice glows after the wheel stops. */
+@keyframes wheel-win-glow {
+  0%, 100% { opacity: .05; }
+  50% { opacity: .5; }
+}
+/* The result card flips open. */
+@keyframes result-flip {
+  0% { opacity: 0; transform: perspective(1200px) rotateY(80deg) scale(.85); }
+  60% { opacity: 1; transform: perspective(1200px) rotateY(-8deg) scale(1.02); }
+  100% { opacity: 1; transform: perspective(1200px) rotateY(0deg) scale(1); }
+}
+.wheel-win-glow { opacity: .35; }
+@media (prefers-reduced-motion: no-preference) {
+  .wheel-deal {
+    transform-box: view-box;
+    transform-origin: 450px 450px;
+    animation: wheel-deal .55s cubic-bezier(.3, 1.4, .5, 1) both;
+  }
+  .wheel-win-glow { animation: wheel-win-glow 1.1s ease-in-out infinite; }
+  .result-flip { animation: result-flip .7s cubic-bezier(.2, .8, .3, 1) both; }
+}

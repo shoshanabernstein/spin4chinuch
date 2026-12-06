@@ -44,6 +44,13 @@ type SpinResponse = {
   };
 };
 
+const SUSPENSE_MESSAGES = [
+  "Round and round it goes…",
+  "Hold your breath…",
+  "Almost there…",
+  "Here it comes!",
+];
+
 export default function SpinPage() {
   const router = useRouter();
   const discounts = useDiscountBalance();
@@ -58,6 +65,12 @@ export default function SpinPage() {
   const [winner, setWinner] = useState("");
   const [didWin, setDidWin] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
+  const [highlightIndex, setHighlightIndex] = useState<number | null>(null);
+  // Bumped when the result is closed so the wheel replays its opening "deal".
+  const [wheelRound, setWheelRound] = useState(0);
+  // Practice mode (local computer only, add ?practice to the address): spins without using real spins.
+  const [practice, setPractice] = useState(false);
+  const revealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
   const [loadingPrizes, setLoadingPrizes] = useState(true);
@@ -74,18 +87,31 @@ export default function SpinPage() {
   const confettiTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resultCardRef = useRef<HTMLDivElement>(null);
   const [confettiSize, setConfettiSize] = useState({ width: 0, height: 0 });
+  const [screenSize, setScreenSize] = useState({ width: 0, height: 0 });
+  const [suspenseStep, setSuspenseStep] = useState(0);
+
+  // Rotating "suspense" messages while the wheel is turning.
+  useEffect(() => {
+    if (!spinning) return;
+    const timer = window.setInterval(() => setSuspenseStep((step) => step + 1), 1300);
+    return () => {
+      window.clearInterval(timer);
+      setSuspenseStep(0);
+    };
+  }, [spinning]);
 
   const readyToSpin =
-    Boolean(user) &&
+    (Boolean(user) || practice) &&
     !loadingAuth &&
     !spinning &&
     !loadingPrizes &&
     !loadingStats &&
-    (remainingSpins > 0 || hasPendingSpin) &&
+    (remainingSpins > 0 || hasPendingSpin || practice) &&
     (outcomes.length > 0 || hasPendingSpin);
 
   useEffect(() => {
-    if (spinning || winner || loadingPrizes || outcomes.length === 0) return;
+    // Stay parked on the last result (highlighted slice) until the next spin.
+    if (spinning || winner || highlightIndex !== null || loadingPrizes || outcomes.length === 0) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const timer = window.setInterval(() => {
       if (!document.hidden && !reducedMotion.matches) {
@@ -93,7 +119,13 @@ export default function SpinPage() {
       }
     }, 250);
     return () => window.clearInterval(timer);
-  }, [spinning, winner, loadingPrizes, outcomes.length]);
+  }, [spinning, winner, highlightIndex, loadingPrizes, outcomes.length]);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    const timer = setTimeout(() => setPractice(new URLSearchParams(window.location.search).has("practice")), 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     void Promise.all([loadOutcomes(), loadUserStats()]);
@@ -103,6 +135,7 @@ export default function SpinPage() {
       void audioContext.current?.close();
       audioContext.current = null;
       if (confettiTimer.current) clearTimeout(confettiTimer.current);
+      if (revealTimer.current) clearTimeout(revealTimer.current);
     };
   }, []);
 
@@ -112,6 +145,7 @@ export default function SpinPage() {
     const card = resultCardRef.current;
     const updateSize = () => {
       setConfettiSize({ width: card.clientWidth, height: card.clientHeight });
+      setScreenSize({ width: window.innerWidth, height: window.innerHeight });
     };
     updateSize();
 
@@ -199,7 +233,7 @@ export default function SpinPage() {
       return;
     }
 
-    if (remainingSpins <= 0 && !hasPendingSpin) {
+    if (remainingSpins <= 0 && !hasPendingSpin && !practice) {
       toast.error("You’re out of spins. Purchase another spin to continue.");
       return;
     }
@@ -220,8 +254,9 @@ export default function SpinPage() {
     setWinner("");
     setDidWin(false);
     setShowConfetti(false);
-    const preSpinRotation = actualRotation.current + 360 * 5;
-    setRotation(preSpinRotation);
+    setHighlightIndex(null);
+    // Hold the wheel still while the result loads, then do one single spin.
+    setRotation(actualRotation.current);
 
     // Let the browser paint the first movement before session/network work.
     await new Promise<void>((resolve) => {
@@ -232,7 +267,7 @@ export default function SpinPage() {
       data: { session },
     } = await supabase.auth.getSession();
 
-    if (!session) {
+    if (!session && !practice) {
       stopSpinFeedback();
       toast.error("Your session expired. Please log in again.");
       inFlight.current = false;
@@ -243,9 +278,14 @@ export default function SpinPage() {
 
     let response: Response;
     let data: SpinResponse;
-    const storageKey = `pending-spin/${session.user.id}`;
+    const storageKey = `pending-spin/${session?.user.id ?? "practice"}`;
 
-    try {
+    if (practice) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      const pick = outcomes[Math.floor(Math.random() * outcomes.length)];
+      response = new Response(null, { status: 200 });
+      data = { success: true, outcomeId: pick.id, outcomeLabel: pick.label, won: Boolean(pick.prize_id), spinAgain: /spin again/i.test(pick.label), remainingSpins, winner: { prize: { name: pick.label } } };
+    } else try {
       const requestId = localStorage.getItem(storageKey) ?? crypto.randomUUID();
       localStorage.setItem(storageKey, requestId);
       setHasPendingSpin(true);
@@ -254,7 +294,7 @@ export default function SpinPage() {
         body: JSON.stringify({ requestId }),
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
+          Authorization: `Bearer ${session?.access_token ?? ""}`,
         },
       });
       data = (await response.json()) as SpinResponse;
@@ -304,16 +344,27 @@ export default function SpinPage() {
       ((desiredAngle - currentAngle) % 360 + 360) % 360;
 
     setSpinPhase("revealing");
-    setRotation(landingStart + 360 * 5 + landingOffset);
+    playWhoosh();
+    const landingRotation = landingStart + 360 * 7 + landingOffset;
+    setRotation(landingRotation);
     setRemainingSpins(
       data.remainingSpins ?? Math.max(remainingSpins - 1, 0)
     );
 
     pendingResult.current = () => {
-      try { localStorage.removeItem(storageKey); } catch { /* Replaying is safe. */ }
+      try { if (!practice) localStorage.removeItem(storageKey); } catch { /* Replaying is safe. */ }
       setHasPendingSpin(false);
-      stopSpinFeedback();
+      // Leave the wheel exactly where it landed (re-targeting it here made it creep on).
+      pendingResult.current = null;
+      actualRotation.current = landingRotation;
 
+      // Step 1: the landing slice lights up with a chime. Step 2: the result card flips open.
+      setHighlightIndex(index);
+      playLandingChime(Boolean(data.won));
+      revealTimer.current = setTimeout(showResult, 2300);
+    };
+
+    const showResult = () => {
       const won = Boolean(data.won);
       const spinAgain = Boolean(data.spinAgain ?? data.winner?.spinAgain);
       const resultLabel = data.discountAwardCents ? `You earned $${data.discountAwardCents / 100} off your next purchase!` : !won && !spinAgain
@@ -342,7 +393,7 @@ export default function SpinPage() {
       }
 
       if (spinAgain) {
-        toast.success("Spin again — this spin was returned to your balance.");
+        toast.success("Lucky you! Spin again — this spin was returned to your balance.");
       }
     };
   }
@@ -350,6 +401,58 @@ export default function SpinPage() {
   function stopSpinFeedback() {
     setRotation(actualRotation.current);
     pendingResult.current = null;
+  }
+
+  // A short whoosh as the wheel launches.
+  function playWhoosh() {
+    const context = audioContext.current;
+    if (!context) return;
+    try {
+      const start = context.currentTime + 0.02;
+      const length = 0.6;
+      const buffer = context.createBuffer(1, Math.floor(context.sampleRate * length), context.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+      const noise = context.createBufferSource();
+      noise.buffer = buffer;
+      const filter = context.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.Q.value = 1.2;
+      filter.frequency.setValueAtTime(300, start);
+      filter.frequency.exponentialRampToValueAtTime(2400, start + length * 0.6);
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.15);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(context.destination);
+      noise.onended = () => { noise.disconnect(); filter.disconnect(); gain.disconnect(); };
+      noise.start(start);
+      noise.stop(start + length);
+    } catch { /* Sound is optional. */ }
+  }
+
+  // A bright chime when the wheel lands (higher and fuller for a win).
+  function playLandingChime(won: boolean) {
+    const context = audioContext.current;
+    if (!context || context.state !== "running") return;
+    const notes = won ? [784, 1175, 1568] : [659, 988];
+    notes.forEach((frequency, i) => {
+      const start = context.currentTime + i * 0.11;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.14, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.9);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+      oscillator.start(start);
+      oscillator.stop(start + 0.95);
+    });
   }
 
   function playWheelTick() {
@@ -368,9 +471,30 @@ export default function SpinPage() {
     oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
     oscillator.start(start);
     oscillator.stop(start + 0.02);
+
+    // A short "clack" layered on top, like a peg hitting the pointer.
+    const clickLength = 0.012;
+    const buffer = context.createBuffer(1, Math.floor(context.sampleRate * clickLength), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length);
+    const click = context.createBufferSource();
+    click.buffer = buffer;
+    const clickFilter = context.createBiquadFilter();
+    clickFilter.type = "highpass";
+    clickFilter.frequency.value = 1800;
+    const clickGain = context.createGain();
+    clickGain.gain.value = 0.09;
+    click.connect(clickFilter);
+    clickFilter.connect(clickGain);
+    clickGain.connect(context.destination);
+    click.onended = () => { click.disconnect(); clickFilter.disconnect(); clickGain.disconnect(); };
+    click.start(start);
   }
 
   function closeResult() {
+    // Back to the wheel as it looks when the page opens.
+    setHighlightIndex(null);
+    setWheelRound((round) => round + 1);
     setWinner("");
     setShowConfetti(false);
   }
@@ -434,6 +558,7 @@ export default function SpinPage() {
                 <div className="relative isolate mx-auto w-full max-w-[calc(100dvh-216px)] sm:max-w-[calc(100dvh-232px)] xl:max-w-[calc(100dvh-136px)] drop-shadow-[0_24px_36px_rgba(0,0,0,.65)]">
                   <div aria-hidden="true" className="pointer-events-none absolute inset-[3%] -z-10 rounded-full shadow-[0_0_0_2px_rgba(240,212,127,.35),0_0_28px_6px_rgba(216,179,79,.2),0_0_70px_16px_rgba(94,156,244,.12)]" />
                   <PrizeWheel
+                    key={wheelRound}
                     rotation={rotation}
                     spinning={spinning}
                     spinPhase={spinPhase}
@@ -441,10 +566,11 @@ export default function SpinPage() {
                     canSpin={readyToSpin}
                     purchaseBlockedLabel={undefined}
                     onBuySpins={buySpins}
-                    showBuySpins={!loadingAuth && !spinning && (!user || (!loadingStats && remainingSpins <= 0 && !hasPendingSpin))}
+                    showBuySpins={!practice && !loadingAuth && !spinning && (!user || (!loadingStats && remainingSpins <= 0 && !hasPendingSpin))}
                     onSpin={requestSpin}
                     onRotationUpdate={(angle) => { actualRotation.current = angle; }}
                     onTick={playWheelTick}
+                    highlightIndex={highlightIndex}
                     onSpinComplete={() => {
                       const reveal = pendingResult.current;
                       pendingResult.current = null;
@@ -453,8 +579,8 @@ export default function SpinPage() {
                   />
                 </div>
               )}
-              {outcomes.length > 0 && !loadingPrizes && <p role="status" className="relative mt-1 px-2 text-center text-xs sm:text-sm font-medium text-[#AFC3DD]">
-                {loadingStats ? "Loading your spins..." : ""}
+              {outcomes.length > 0 && !loadingPrizes && <p role="status" className={`relative mt-1 px-2 text-center ${spinning ? "min-h-7 text-base font-bold text-[#F0D47F] motion-safe:animate-pulse sm:text-lg" : "text-xs font-medium text-[#AFC3DD] sm:text-sm"}`}>
+                {spinning ? SUSPENSE_MESSAGES[Math.min(suspenseStep, SUSPENSE_MESSAGES.length - 1)] : loadingStats ? "Loading your spins..." : ""}
               </p>}
             </div>
 
@@ -516,7 +642,21 @@ export default function SpinPage() {
             aria-modal="true"
             aria-labelledby="spin-result-title"
           >
-            <div ref={resultCardRef} className="relative max-h-[90dvh] w-full max-w-[480px] overflow-y-auto rounded-[32px] border border-[#D8B34F]/25 bg-gradient-to-br from-[#1C3453] via-[#10243E] to-[#0A192D] shadow-[0_32px_100px_rgba(0,0,0,.55),inset_0_1px_0_rgba(255,255,255,.1)]">
+            {showConfetti && screenSize.width > 0 && (
+              <div className="pointer-events-none fixed inset-0 z-[81]" aria-hidden="true">
+                <Confetti
+                  width={screenSize.width}
+                  height={screenSize.height}
+                  recycle={false}
+                  numberOfPieces={450}
+                  gravity={0.18}
+                  initialVelocityY={20}
+                  confettiSource={{ x: 0, y: screenSize.height, w: screenSize.width, h: 0 }}
+                  colors={["#C9A44D", "#F5DE98", "#2F6ED8", "#5E9CF4", "#FFFFFF"]}
+                />
+              </div>
+            )}
+            <div ref={resultCardRef} className="result-flip relative w-full max-w-[400px] overflow-hidden rounded-[28px] border border-[#D8B34F]/25 bg-gradient-to-br from-[#1C3453] via-[#10243E] to-[#0A192D] shadow-[0_32px_100px_rgba(0,0,0,.55),inset_0_1px_0_rgba(255,255,255,.1)]">
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[32px]">
                 <div className="absolute -right-28 -top-28 h-72 w-72 rounded-full border-[35px] border-[#8DB9F4]/[0.035]" />
                 <div className="absolute -bottom-40 -left-32 h-80 w-80 rounded-full border-[40px] border-[#D8B34F]/[0.04]" />
@@ -552,10 +692,10 @@ export default function SpinPage() {
                 }`}
               />
 
-              <div className="relative px-8 pb-6 pt-12 sm:px-10 sm:pb-7 sm:pt-12">
-                <Image src="/navbar_logo.png" alt="Spin for Chinuch" width={700} height={170} className="mx-auto h-auto w-[360px] max-w-full" />
+              <div className="relative px-8 pb-4 pt-9 sm:px-9 sm:pb-5 sm:pt-10">
+                <Image src="/navbar_logo.png" alt="Spin for Chinuch" width={700} height={170} className="mx-auto h-auto w-[270px] max-w-full" />
               </div>
-              <div className="relative mx-6 border-t border-white/[0.08] pb-6 pt-6 text-center sm:mx-8 sm:pb-7 sm:pt-7">
+              <div className="relative mx-6 border-t border-white/[0.08] pb-5 pt-5 text-center sm:mx-7 sm:pb-6 sm:pt-5">
                 <div aria-hidden="true" className="relative mx-auto mb-4 flex h-16 w-16 items-center justify-center">
                   <div className="absolute inset-0 rounded-full border border-[#E8CD7A]/15" />
                   <div className="absolute -left-6 top-3 h-2 w-2 rotate-[25deg] rounded-sm bg-[#E8CD7A]/60" />
@@ -564,18 +704,26 @@ export default function SpinPage() {
                     {didWin ? <Trophy className="h-6 w-6" strokeWidth={1.5} /> : <Gift className="h-6 w-6" strokeWidth={1.5} />}
                   </div>
                 </div>
-                <h2 id="spin-result-title" className={`mx-auto max-w-sm text-balance text-3xl font-black leading-[1.15] tracking-[-0.035em] sm:text-4xl ${didWin ? "bg-gradient-to-r from-[#FFF1BD] to-[#E0BB57] bg-clip-text text-transparent" : "text-white"}`}>
+                <h2 id="spin-result-title" className={`mx-auto max-w-sm text-balance text-2xl font-black leading-[1.15] tracking-[-0.035em] sm:text-3xl ${didWin ? "bg-gradient-to-r from-[#FFF1BD] to-[#E0BB57] bg-clip-text text-transparent" : "text-white"}`}>
                   {didWin ? "You won!" : winner}
                 </h2>
-                {didWin && <p className="mt-3 text-sm leading-6 text-[#A4BAD5]">Congratulations!</p>}
-                {didWin && <div className="relative mt-6 overflow-hidden rounded-2xl border border-[#E8CD7A]/25 bg-gradient-to-br from-[#E8CD7A]/[0.09] to-[#E8CD7A]/[0.02] px-5 py-6">
+                <p className="mt-3 text-sm leading-6 text-[#A4BAD5]">
+                  {didWin
+                    ? "Mazel tov! We've emailed you the details."
+                    : /spin again/i.test(winner)
+                      ? "Lucky you! Your spin was returned, so go again!"
+                      : winner.startsWith("You earned")
+                      ? "Nice! It's saved to your account for next time."
+                      : "So close! Every spin still helps a child get a Jewish education."}
+                </p>
+                {didWin && <div className="relative mt-5 overflow-hidden rounded-2xl border border-[#E8CD7A]/25 bg-gradient-to-br from-[#E8CD7A]/[0.09] to-[#E8CD7A]/[0.02] px-5 py-4">
                   <div aria-hidden="true" className="absolute -right-5 -top-5 h-20 w-20 rounded-full border-[12px] border-[#E8CD7A]/[0.06]" />
                   <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#B9B18D]">Your prize</p>
                   <p className="relative mt-2 break-words text-xl font-bold leading-snug tracking-[-0.02em] text-[#F2DE9F] sm:text-2xl">{winner}</p>
                 </div>}
 
-                <div className="mt-6 flex flex-col gap-2">
-                  {remainingSpins > 0 ? (
+                <div className="mt-5 flex flex-col gap-2">
+                  {remainingSpins > 0 || practice ? (
                     <button
                       type="button"
                       onClick={closeResult}
@@ -590,16 +738,10 @@ export default function SpinPage() {
                       
                       className="flex min-h-12 items-center justify-center rounded-full bg-gradient-to-r from-[#D8B34F] to-[#F3D77E] px-3 py-3 text-sm font-bold text-[#102743] shadow-[inset_0_1px_0_rgba(255,255,255,.5),0_5px_16px_rgba(216,179,79,.12)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F0D47F]"
                     >
-                      Buy spins
+                      Spin again
                     </Link>
                   )}
 
-                  <Link
-                    href="/dashboard"
-                    className="mx-auto inline-flex min-h-10 items-center justify-center rounded-lg px-4 py-2 text-sm font-medium text-[#A4BAD5] underline-offset-4 transition hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8DB9F4]"
-                  >
-                    Back to dashboard
-                  </Link>
                 </div>
               </div>
             </div>
