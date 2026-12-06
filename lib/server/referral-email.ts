@@ -1,0 +1,52 @@
+import { Resend } from "resend";
+
+const FROM = "Spin for Chinuch Yehudi <info@spinforchinuchyehudi.com>";
+const REPLY_TO = "spinforchinuchyehudi@gmail.com";
+const DEFAULT_SITE_URL = "https://www.spinforchinuchyehudi.com";
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[c] ?? c);
+}
+
+/** The invitation a friend receives: what Chinuch Yehudi is, the $10 welcome discount, and a link to buy spins. */
+export function referralEmailContent(referrerName: string, inviteeEmail: string) {
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/$/, "");
+  const buyUrl = `${siteUrl}/buy-spins`;
+  const name = referrerName.replace(/[\r\n]+/g, " ").trim() || "A friend";
+  const subject = `${name} invited you to Spin for Chinuch Yehudi`;
+  const text = `Hi,
+
+${name} invited you to join Spin for Chinuch Yehudi!
+
+Chinuch Yehudi helps Jewish families give their children a Jewish education. Spin for Chinuch Yehudi is our fundraising campaign: you buy spins on our prize wheel for a chance to win prizes donated by local businesses, and every spin supports Jewish education.
+
+As a welcome, you'll get $10 off your spins. Just create an account using this email address (${inviteeEmail}), and the $10 discount is added automatically.
+
+Get your spins: ${buyUrl}
+
+With gratitude,
+Chinuch Yehudi
+
+You received this email because ${name} entered your address on our website. We won't email you again unless you sign up.`;
+
+  const safeName = escapeHtml(name);
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#1f2a3c;max-width:560px">
+<p>Hi,</p>
+<p><b>${safeName}</b> invited you to join <b>Spin for Chinuch Yehudi</b>!</p>
+<p>Chinuch Yehudi helps Jewish families give their children a Jewish education. Spin for Chinuch Yehudi is our fundraising campaign: you buy spins on our prize wheel for a chance to win prizes donated by local businesses, and every spin supports Jewish education.</p>
+<p>As a welcome, you&rsquo;ll get <b>$10 off</b> your spins. Just create an account using this email address (${escapeHtml(inviteeEmail)}), and the $10 discount is added automatically.</p>
+<p style="margin:26px 0"><a href="${buyUrl}" style="display:inline-block;border-radius:999px;background:#142a52;padding:12px 26px;color:#ffffff;font-weight:bold;text-decoration:none">Get your spins</a></p>
+<p>With gratitude,<br><b>Chinuch Yehudi</b></p>
+<p style="margin-top:28px;font-size:12px;color:#7b8da3">You received this email because ${safeName} entered your address on our website. We won&rsquo;t email you again unless you sign up.</p>
+</div>`;
+  return { subject, text, html };
+}
+
+export async function sendReferralEmail(to: string, referrerName: string) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) throw new Error("Email sending is not configured");
+  const { subject, text, html } = referralEmailContent(referrerName, to);
+  const { data, error } = await new Resend(apiKey).emails.send({ from: FROM, to, replyTo: REPLY_TO, subject, text, html });
+  if (error || !data?.id) throw new Error(error?.message || "The email service did not confirm the invitation was sent");
+  return data.id;
+}

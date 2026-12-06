@@ -13,6 +13,7 @@ import BuySpinsHero from "@/components/buy-spins/BuySpinsHero";
 import SpinSelectorPanel from "@/components/buy-spins/SpinSelectorPanel";
 import OrderSummary from "@/components/buy-spins/OrderSummary";
 import PrizeCarousel from "@/components/buy-spins/PrizeCarousel";
+import ReferralCard from "@/components/buy-spins/ReferralCard";
 import StripeCheckout from "@/components/buy-spins/StripeCheckout";
 import StripeProvider from "@/components/StripeProvider";
 import { getSpinOrderAmount, type SpinPackageId } from "@/lib/spin-pricing";
@@ -173,6 +174,9 @@ export default function BuySpinsPage() {
               onStartCheckout={startCheckout}
             />
           </section>
+
+          {/* Refer a friend */}
+          <ReferralCard />
 
           {/* Prize Carousel */}
           <section id="prizes">
