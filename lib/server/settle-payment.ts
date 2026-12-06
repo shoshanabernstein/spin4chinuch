@@ -1,6 +1,7 @@
 import type Stripe from "stripe";
 import { supabaseAdmin } from "@/lib/server/supabase";
 import { isValidSpinPayment } from "@/lib/spin-pricing";
+import { sendReferralRewardEmail } from "@/lib/server/referral-reward-email";
 
 // Both the webhook and the return page must make the same settlement decision.
 export async function settlePayment(stripe: Stripe, payment: Stripe.PaymentIntent) {
@@ -35,7 +36,13 @@ export async function settlePayment(stripe: Stripe, payment: Stripe.PaymentInten
     p_spins: spins,
     p_amount: payment.amount_received,
   });
-  if (!error) return { status: "succeeded" as const, spins };
+  if (!error) {
+    // If this purchase earned the buyer's inviter a free spin, let them know.
+    // A failed email must never affect the purchase itself.
+    await sendReferralRewardEmail(payment.metadata.userId)
+      .catch((emailError) => console.error("Referral free spin email failed", payment.id, emailError));
+    return { status: "succeeded" as const, spins };
+  }
 
   // Only this specific transactional rejection is safe to refund automatically.
   // Timeouts and other unknown failures must retry crediting instead.

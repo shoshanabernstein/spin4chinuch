@@ -10,7 +10,7 @@ function setup(error = null, existing = [], refundStatus = 'succeeded') {
   const testModule = { exports: {} };
   vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/server/settle-payment.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, {
     exports: testModule.exports, module: testModule,
-    require: name => name === '@/lib/spin-pricing' ? require('./helpers/spin-pricing.cjs') : ({ supabaseAdmin: { rpc: async (...args) => { calls.push(['credit', ...args]); return { error }; } } }),
+    require: name => name === '@/lib/spin-pricing' ? require('./helpers/spin-pricing.cjs') : name === '@/lib/server/referral-reward-email' ? { sendReferralRewardEmail: async () => null } : ({ supabaseAdmin: { rpc: async (...args) => { calls.push(['credit', ...args]); return { error }; } } }),
   });
   const stripe = { refunds: {
     list: async () => ({ data: existing }),
