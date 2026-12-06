@@ -23,7 +23,7 @@ Chinuch Yehudi helps Jewish families give their children a Jewish education. Spi
 
 Under the guidance of our Nasi, Rabbi Sholom Kamenetsky, Chinuch Yehudi has helped transfer over 600 children from public schools to Jewish day schools across the country. Learn more about our work at https://chinuchyehudiusa.org
 
-As a welcome, you'll receive a $10 credit toward your spins. Just create an account using this email address (${inviteeEmail}), and it's added to your account automatically.
+As a welcome, you'll receive a $10 credit toward your spins. Just create an account using this email address (${inviteeEmail}), and it's added to your account automatically. Plus, when you buy your first spin, ${name} gets a free spin as a thank-you for inviting you.
 
 Get your spins: ${buyUrl}
 
@@ -38,7 +38,7 @@ You received this email because ${name} entered your address on our website. We 
 <p><b>${safeName}</b> invited you to join <b>Spin for Chinuch Yehudi</b>!</p>
 <p>Chinuch Yehudi helps Jewish families give their children a Jewish education. Spin for Chinuch Yehudi is our fundraiser, a fun way to make a real difference. Buy a spin on our prize wheel for a chance to win prizes, and know that every spin helps a child learn. Thank you for spinning with us!</p>
 <p>Under the guidance of our Nasi, <b>Rabbi Sholom Kamenetsky</b>, Chinuch Yehudi has helped transfer <b>over 600 children</b> from public schools to Jewish day schools across the country. Learn more about our work at <a href="https://chinuchyehudiusa.org" style="color:#2f6ed8">chinuchyehudiusa.org</a>.</p>
-<p>As a welcome, you&rsquo;ll receive a $10 credit toward your spins. Just create an account using this email address (${escapeHtml(inviteeEmail)}), and it&rsquo;s added to your account automatically.</p>
+<p>As a welcome, you&rsquo;ll receive a $10 credit toward your spins. Just create an account using this email address (${escapeHtml(inviteeEmail)}), and it&rsquo;s added to your account automatically. Plus, when you buy your first spin, ${safeName} gets a free spin as a thank-you for inviting you.</p>
 <p style="margin:26px 0"><a href="${buyUrl}" style="display:inline-block;border-radius:999px;background:#142a52;padding:12px 26px;color:#ffffff;font-weight:bold;text-decoration:none">Get your spins</a></p>
 <p>With gratitude,<br><b>Chinuch Yehudi</b></p>
 <p style="margin-top:28px;font-size:12px;color:#7b8da3">You received this email because ${safeName} entered your address on our website. We won&rsquo;t email you again unless you sign up. If you&rsquo;d prefer not to hear from us, just <a href="mailto:${REPLY_TO}?subject=Unsubscribe" style="color:#7b8da3">reply with &ldquo;unsubscribe&rdquo;</a>.</p>
