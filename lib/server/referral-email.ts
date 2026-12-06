@@ -18,7 +18,7 @@ export function referralEmailContent(referrerName: string, inviteeEmail: string)
 
 ${name} invited you to join Spin for Chinuch Yehudi!
 
-Chinuch Yehudi helps Jewish families give their children a Jewish education. Spin for Chinuch Yehudi is our fundraising campaign: you buy spins on our prize wheel for a chance to win prizes donated by local businesses, and every spin supports Jewish education.
+Chinuch Yehudi helps Jewish families give their children a Jewish education. Spin for Chinuch Yehudi is our fundraiser, a fun way to make a real difference. Buy a spin on our prize wheel for a chance to win great prizes, and know that every spin helps a child learn. Thank you for spinning with us!
 
 As a welcome, you'll get $10 off your spins. Just create an account using this email address (${inviteeEmail}), and the $10 discount is added automatically.
 
@@ -33,7 +33,7 @@ You received this email because ${name} entered your address on our website. We 
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#1f2a3c;max-width:560px">
 <p>Hi,</p>
 <p><b>${safeName}</b> invited you to join <b>Spin for Chinuch Yehudi</b>!</p>
-<p>Chinuch Yehudi helps Jewish families give their children a Jewish education. Spin for Chinuch Yehudi is our fundraising campaign: you buy spins on our prize wheel for a chance to win prizes donated by local businesses, and every spin supports Jewish education.</p>
+<p>Chinuch Yehudi helps Jewish families give their children a Jewish education. Spin for Chinuch Yehudi is our fundraiser, a fun way to make a real difference. Buy a spin on our prize wheel for a chance to win great prizes, and know that every spin helps a child learn. Thank you for spinning with us!</p>
 <p>As a welcome, you&rsquo;ll get <b>$10 off</b> your spins. Just create an account using this email address (${escapeHtml(inviteeEmail)}), and the $10 discount is added automatically.</p>
 <p style="margin:26px 0"><a href="${buyUrl}" style="display:inline-block;border-radius:999px;background:#142a52;padding:12px 26px;color:#ffffff;font-weight:bold;text-decoration:none">Get your spins</a></p>
 <p>With gratitude,<br><b>Chinuch Yehudi</b></p>
