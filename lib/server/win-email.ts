@@ -2,8 +2,12 @@ import { Resend } from "resend";
 
 const REPLY_TO_EMAIL = "spinforchinuchyehudi@gmail.com";
 const SPONSOR_EMAIL_FROM = "Spin for Chinuch Yehudi <info@spinforchinuchyehudi.com>";
-const DEFAULT_SITE_URL = "https://spinforchinuchyehudi.com";
-const ASSET_BASE_URL = "https://spin4chinuch.vercel.app";
+const DEFAULT_SITE_URL = "https://www.spinforchinuchyehudi.com";
+// Images load from the same domain the email is sent from; a mismatched host looks suspicious to spam filters.
+const ASSET_BASE_URL = "https://www.spinforchinuchyehudi.com";
+// Winner emails come from info@, like every other campaign email, so they share its sending reputation.
+const WINNER_EMAIL_FROM = "Spin for Chinuch Yehudi <info@spinforchinuchyehudi.com>";
+const ORG_LINE = "Chinuch Yehudi USA Inc. · 135 Cables Ave, Waterbury, CT 06710";
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>'"]/g, (character) => ({
@@ -41,7 +45,7 @@ function winnerEmailHtml(prize: string, prizeImageUrl?: string | null, hasGiftCa
     <html lang="en">
       <body style="margin:0;background:#eef3fa;font-family:Arial,Helvetica,sans-serif;color:#142a52;">
         <div style="display:none;max-height:0;overflow:hidden;opacity:0;">
-          Congratulations—you won ${safePrize}!
+          Your prize from Spin for Chinuch Yehudi: ${safePrize}
         </div>
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#eef3fa;padding:34px 14px;">
           <tr>
@@ -50,12 +54,12 @@ function winnerEmailHtml(prize: string, prizeImageUrl?: string | null, hasGiftCa
                 <tr>
                   <td style="background:#0c1f38;padding:28px 36px 34px;text-align:center;border-bottom:5px solid #d8b34f;">
                     <div style="display:inline-block;border:1px solid rgba(240,212,127,.38);border-radius:999px;background:rgba(216,179,79,.13);padding:8px 15px;font-size:12px;font-weight:700;letter-spacing:2.4px;text-transform:uppercase;color:#f0d47f;">Spin for Chinuch</div>
-                    <h1 style="margin:18px 0 0;font-size:40px;line-height:1.12;color:#ffffff;">You&apos;re a winner!</h1>
+                    <h1 style="margin:18px 0 0;font-size:36px;line-height:1.12;color:#ffffff;">Congratulations!</h1>
                   </td>
                 </tr>
                 <tr>
                   <td style="padding:36px 38px 34px;">
-                    <p style="margin:0;text-align:center;font-size:13px;font-weight:700;letter-spacing:2.2px;text-transform:uppercase;color:#6682a7;">You won</p>
+                    <p style="margin:0;text-align:center;font-size:13px;font-weight:700;letter-spacing:2.2px;text-transform:uppercase;color:#6682a7;">Your prize</p>
                     <div style="margin:14px 0 28px;padding:26px 22px;border:1px solid #c9dcf4;border-radius:20px;background:#eef5ff;text-align:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.65);">
                       ${prizeVisual}
                       <p style="margin:0;font-size:26px;line-height:1.3;font-weight:800;color:#142a52;">${safePrize}</p>
@@ -64,7 +68,7 @@ function winnerEmailHtml(prize: string, prizeImageUrl?: string | null, hasGiftCa
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-radius:16px;background:#fffaf0;border-left:4px solid #d8b34f;">
                       <tr>
                         <td style="padding:20px 22px;">
-                          <p style="margin:0 0 6px;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:#9b7422;">${hasGiftCard ? "Your E-Gift Card Is Here!" : "What happens next?"}</p>
+                          <p style="margin:0 0 6px;font-size:14px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:#9b7422;">${hasGiftCard ? "Your e-gift card is attached" : "What happens next?"}</p>
                           <p style="margin:0;font-size:17px;line-height:1.65;color:#344a64;">${hasGiftCard ? "Your e-gift card is attached to this email as a PDF. Open the attachment to view your card and redeem your gift." : "We will be in touch with you shortly regarding the delivery of your prize."}</p>
                         </td>
                       </tr>
@@ -81,6 +85,7 @@ function winnerEmailHtml(prize: string, prizeImageUrl?: string | null, hasGiftCa
                         Questions? Reply to this email or contact
                         <a href="mailto:${REPLY_TO_EMAIL}" style="color:#2f6ed8;text-decoration:none;">${REPLY_TO_EMAIL}</a>.
                       </p>
+                      <p style="margin:10px 0 0;font-size:12px;line-height:1.6;color:#9aa8b9;">${ORG_LINE}</p>
                     </div>
                   </td>
                 </tr>
@@ -93,24 +98,45 @@ function winnerEmailHtml(prize: string, prizeImageUrl?: string | null, hasGiftCa
   `;
 }
 
+function winnerEmailText(prize: string, hasGiftCard: boolean) {
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/$/, "");
+  return [
+    "Congratulations!",
+    "",
+    `Your prize from Spin for Chinuch Yehudi: ${prize}`,
+    "",
+    hasGiftCard
+      ? "Your e-gift card is attached to this email as a PDF. Open the attachment to view your card and redeem your gift."
+      : "We will be in touch with you shortly regarding the delivery of your prize.",
+    "",
+    "Thank you for participating and for supporting Jewish education.",
+    "",
+    `Spin again: ${siteUrl}/spin`,
+    "",
+    `Questions? Reply to this email or contact ${REPLY_TO_EMAIL}.`,
+    "",
+    "With gratitude,",
+    "Chinuch Yehudi",
+    ORG_LINE,
+  ].join("\n");
+}
+
 export async function sendWinEmail(email: string, prize: string, prizeImageUrl?: string | null, giftCard?: { content: Buffer; id: string }) {
   const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.WIN_EMAIL_FROM;
 
-  if (!apiKey || !from) {
+  if (!apiKey) {
     throw new Error("Winner email is not configured");
   }
 
-  const fromAddress = from.match(/<([^>]+)>/)?.[1] ?? from;
-  const sender = `Spin for Chinuch <${fromAddress.trim()}>`;
+  const sender = WINNER_EMAIL_FROM;
   const subjectPrize = prize.replace(/[\r\n]+/g, " ").trim();
   const resend = new Resend(apiKey);
   const { data, error } = await resend.emails.send({
     from: sender,
     to: email,
     replyTo: REPLY_TO_EMAIL,
-    subject: `You won ${subjectPrize}!`,
-    text: `Congratulations! You won ${prize}. ${giftCard ? "Your E-Gift Card Is Here! Your e-gift card is attached to this email as a PDF. Open the attachment to view your card and redeem your gift." : "We will be in touch with you shortly regarding the delivery of your prize."} Thank you for participating and for supporting Jewish education.`,
+    subject: `Your prize from Spin for Chinuch Yehudi: ${subjectPrize}`,
+    text: winnerEmailText(prize, Boolean(giftCard)),
     html: winnerEmailHtml(prize, prizeImageUrl, Boolean(giftCard)),
     ...(giftCard ? { attachments: [{ filename: "Your e-gift card.pdf", content: giftCard.content }] } : {}),
   }, giftCard ? { idempotencyKey: `gift-card/${giftCard.id}` } : undefined);

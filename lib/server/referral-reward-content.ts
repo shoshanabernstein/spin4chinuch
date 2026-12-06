@@ -1,4 +1,5 @@
 const DEFAULT_SITE_URL = "https://www.spinforchinuchyehudi.com";
+const ORG_LINE = "Chinuch Yehudi USA Inc. · 135 Cables Ave, Waterbury, CT 06710";
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[c] ?? c);
@@ -20,7 +21,9 @@ Your free spin is waiting for you: ${spinUrl}
 Every spin helps a child get a Jewish education.
 
 With gratitude,
-Chinuch Yehudi`;
+Chinuch Yehudi
+
+${ORG_LINE}`;
 
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#1f2a3c;max-width:560px">
 <p>${escapeHtml(hello)}</p>
@@ -28,6 +31,7 @@ Chinuch Yehudi`;
 <p style="margin:26px 0"><a href="${spinUrl}" style="display:inline-block;border-radius:999px;background:#142a52;padding:12px 26px;color:#ffffff;font-weight:bold;text-decoration:none">Use your free spin</a></p>
 <p>Every spin helps a child get a Jewish education.</p>
 <p>With gratitude,<br><b>Chinuch Yehudi</b></p>
+<p style="margin-top:28px;font-size:12px;color:#7b8da3">${ORG_LINE}</p>
 </div>`;
   return { subject, text, html };
 }

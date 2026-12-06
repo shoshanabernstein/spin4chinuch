@@ -27,7 +27,7 @@ test('existing email stays standard; gift email attaches PDF and uses a stable k
   assert.equal(calls[0][1], undefined);
   const content = Buffer.from('%PDF-test');
   await sendWinEmail('winner@example.invalid', 'Prize A', null, { content, id: 'unique-card' });
-  assert.match(calls[1][0].html, /Your E-Gift Card Is Here!/);
+  assert.match(calls[1][0].html, /Your e-gift card is attached/);
   assert.doesNotMatch(calls[1][0].html, /What happens next\?/);
   assert.match(calls[1][0].text, /attached.*PDF/);
   assert.equal(calls[1][0].attachments[0].content, content);

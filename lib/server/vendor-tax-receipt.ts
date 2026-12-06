@@ -3,7 +3,7 @@ import { Resend } from "resend";
 
 export const REPLY_TO_EMAIL = "spinforchinuchyehudi@gmail.com";
 export const SENDER_NAME = "Spin for Chinuch Yehudi";
-// Receipts send from info@ on the verified Resend domain (winner emails keep using WIN_EMAIL_FROM).
+// Receipts send from info@ on the verified Resend domain.
 export const SENDER_ADDRESS = "info@spinforchinuchyehudi.com";
 export const ORG_LINE = "Chinuch Yehudi USA Inc. · 135 Cables Ave, Waterbury, CT 06710 · info@chinuchyehudiusa.org";
 export const TAX_LINE = "Chinuch Yehudi USA Inc. is a U.S. tax-exempt 501(c)(3) organization (Tax ID # 99-4711564).";
