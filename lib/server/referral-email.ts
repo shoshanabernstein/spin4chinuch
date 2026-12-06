@@ -20,6 +20,8 @@ ${name} invited you to join Spin for Chinuch Yehudi!
 
 Chinuch Yehudi helps Jewish families give their children a Jewish education. Spin for Chinuch Yehudi is our fundraiser, a fun way to make a real difference. Buy a spin on our prize wheel for a chance to win great prizes, and know that every spin helps a child learn. Thank you for spinning with us!
 
+Under the guidance of our Nasi, Rabbi Sholom Kamenetsky, Chinuch Yehudi has helped transfer over 600 children from public schools to Jewish day schools across the country. Learn more about our work at https://chinuchyehudiusa.org
+
 As a welcome, you'll get $10 off your spins. Just create an account using this email address (${inviteeEmail}), and the $10 discount is added automatically.
 
 Get your spins: ${buyUrl}
@@ -34,6 +36,7 @@ You received this email because ${name} entered your address on our website. We 
 <p>Hi,</p>
 <p><b>${safeName}</b> invited you to join <b>Spin for Chinuch Yehudi</b>!</p>
 <p>Chinuch Yehudi helps Jewish families give their children a Jewish education. Spin for Chinuch Yehudi is our fundraiser, a fun way to make a real difference. Buy a spin on our prize wheel for a chance to win great prizes, and know that every spin helps a child learn. Thank you for spinning with us!</p>
+<p>Under the guidance of our Nasi, <b>Rabbi Sholom Kamenetsky</b>, Chinuch Yehudi has helped transfer <b>over 600 children</b> from public schools to Jewish day schools across the country. Learn more about our work at <a href="https://chinuchyehudiusa.org" style="color:#2f6ed8">chinuchyehudiusa.org</a>.</p>
 <p>As a welcome, you&rsquo;ll get <b>$10 off</b> your spins. Just create an account using this email address (${escapeHtml(inviteeEmail)}), and the $10 discount is added automatically.</p>
 <p style="margin:26px 0"><a href="${buyUrl}" style="display:inline-block;border-radius:999px;background:#142a52;padding:12px 26px;color:#ffffff;font-weight:bold;text-decoration:none">Get your spins</a></p>
 <p>With gratitude,<br><b>Chinuch Yehudi</b></p>
