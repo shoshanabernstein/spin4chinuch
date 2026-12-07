@@ -26,7 +26,8 @@ export function useDiscountBalance() {
     const initial = setTimeout(() => { void refresh(); }, 0);
     const focus = () => { void refresh(); };
     window.addEventListener("focus", focus);
-    return () => { clearTimeout(initial); window.removeEventListener("focus", focus); };
+    window.addEventListener("discount-balance-changed", focus);
+    return () => { clearTimeout(initial); window.removeEventListener("focus", focus); window.removeEventListener("discount-balance-changed", focus); };
   }, [refresh]);
   const current = !user || loadedFor === user.id;
   return { balanceCents: current ? balanceCents : 0, enabled: current && enabled, loading: loading || !current, error, refresh };

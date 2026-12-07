@@ -14,7 +14,7 @@ async function authHeaders() {
   return { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" };
 }
 
-/** "Refer a friend": the friend gets $10 off at sign-up and the user gets $2, plus a free spin when the friend first buys. */
+/** "Refer a friend": the user gets $2 per invite sent, the friend $10 at sign-up, and the user a free spin when the friend first buys. */
 export default function ReferralCard() {
   const { user } = useAuth();
   const router = useRouter();
@@ -34,7 +34,8 @@ export default function ReferralCard() {
       const response = await fetch("/api/referrals", { method: "POST", headers: await authHeaders(), body: JSON.stringify({ email }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "The invitation couldn't be sent.");
-      toast.success(`Invitation sent to ${email.trim()}! You'll get $2 off when they sign up, and a free spin when they buy.`);
+      toast.success(`Invitation sent to ${email.trim()}! $2 was added to your account, and you'll get a free spin when they buy.`);
+      window.dispatchEvent(new Event("discount-balance-changed"));
       setEmail("");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "The invitation couldn't be sent.");
@@ -50,7 +51,7 @@ export default function ReferralCard() {
       <div className="relative flex items-start gap-4">
         <div>
           <h2 id="refer-title" className="text-2xl font-extrabold tracking-[-.03em] text-white">Refer a <span className="text-[#F0D47F]">friend</span></h2>
-          <p className="mt-2 max-w-3xl text-[#DBE7F5] [&_b]:text-[#F0D47F]">Share the fun! Invite a friend to Spin for Chinuch Yehudi. They&apos;ll get <b>$10 off</b> when they sign up, and you&apos;ll get <b>$2 off</b> your next spins. Plus, when they purchase a spin, you get a <b>free spin</b>. Thank you for spreading the word!</p>
+          <p className="mt-2 max-w-3xl text-[#DBE7F5] [&_b]:text-[#F0D47F]">Share the fun! Invite a friend to Spin for Chinuch Yehudi. They&apos;ll get <b>$10 off</b> when they sign up, and you&apos;ll get <b>$2 off</b> your next spins for every friend you invite. Plus, when they purchase a spin, you get a <b>free spin</b>. Thank you for spreading the word!</p>
         </div>
       </div>
 

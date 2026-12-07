@@ -35,7 +35,9 @@ export async function POST(req: Request) {
 
   try {
     const id = await sendReferralEmail(email, referral.referrer_name);
-    await supabaseAdmin.from("referrals").update({ email_id: id }).eq("id", referral.id);
+    // Records the email and gives the inviter their $2 (once per invite).
+    const { error: creditError } = await supabaseAdmin.rpc("confirm_referral_sent", { p_id: referral.id, p_email_id: id });
+    if (creditError) console.error("Referral $2 credit failed", referral.id, creditError);
   } catch (sendError) {
     console.error("Referral email failed", sendError);
     // Free the address so it can be invited again, unless they already signed up.
