@@ -585,7 +585,7 @@ export default function SpinPage() {
             </div>
 
             <aside aria-label="Spin statistics" className="flex w-full max-w-[640px] flex-col gap-3 px-1 sm:px-6 xl:col-start-3 xl:w-full xl:max-w-[260px] xl:justify-self-start xl:gap-4 xl:px-0">
-              <dl className="grid grid-cols-2 overflow-hidden sm:grid-cols-4 rounded-[24px] border border-[#E8CD7A]/25 bg-gradient-to-br from-[#203854]/95 via-[#142A44]/95 to-[#0D2038]/95 shadow-[inset_0_1px_0_rgba(255,255,255,.1),0_16px_36px_rgba(0,0,0,.2)] xl:grid-cols-1">
+              <dl className="grid auto-cols-fr grid-flow-col overflow-hidden rounded-[24px] xl:grid-flow-row border border-[#E8CD7A]/25 bg-gradient-to-br from-[#203854]/95 via-[#142A44]/95 to-[#0D2038]/95 shadow-[inset_0_1px_0_rgba(255,255,255,.1),0_16px_36px_rgba(0,0,0,.2)] xl:grid-cols-1">
               {[
                 {
                   label: "Spins left",

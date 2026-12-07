@@ -106,20 +106,22 @@ export default function WinnersPage() {
           ) : winners.length === 0 ? (
             <div className="mt-8 rounded-3xl border-2 border-dashed border-slate-200 py-20 text-center text-slate-500">The first winners will appear here.</div>
           ) : (
-            <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <div className="mt-5 grid gap-3 sm:mt-7 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 2xl:grid-cols-4">
               {winners.map((winner, index) => (
-                <article key={winner.id} className="group relative flex h-full flex-col overflow-hidden rounded-[24px] border border-[#DEE7F3] bg-gradient-to-br from-white to-[#F1F6FD] p-5 shadow-[0_4px_16px_rgba(20,42,82,.035)] transition-[border-color,box-shadow] duration-300 hover:border-[#B5CAE8] hover:shadow-[0_12px_30px_rgba(20,42,82,.09)] sm:p-6">
+                <article key={winner.id} className="group relative flex items-center gap-3 overflow-hidden rounded-[18px] border border-[#DEE7F3] bg-gradient-to-br from-white to-[#F1F6FD] p-3.5 shadow-[0_4px_16px_rgba(20,42,82,.035)] transition-[border-color,box-shadow] duration-300 hover:border-[#B5CAE8] hover:shadow-[0_12px_30px_rgba(20,42,82,.09)] sm:h-full sm:flex-col sm:items-stretch sm:gap-0 sm:rounded-[24px] sm:p-6">
                   <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full border-[20px] border-[#E8C761]/[0.07]" />
-                  <div className="relative flex items-center justify-between gap-4">
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[18px] border border-white bg-gradient-to-br from-[#5786DE] to-[#264F98] text-lg font-black text-white shadow-[0_5px_12px_rgba(47,110,216,.18)]">
+                  <div className="relative flex shrink-0 items-center justify-between gap-4">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-white bg-gradient-to-br from-[#5786DE] to-[#264F98] text-sm font-black sm:h-14 sm:w-14 sm:rounded-[18px] sm:text-lg text-white shadow-[0_5px_12px_rgba(47,110,216,.18)]">
                       {winner.initials}
                     </div>
-                    <div aria-hidden="true" className={`flex h-9 w-9 items-center justify-center rounded-xl border border-[#E7D49C]/60 bg-[#FFF8E5] text-[#AD8425] ${index % 2 === 0 ? "rotate-6" : "-rotate-6"}`}><Trophy className="h-4 w-4" /></div>
+                    <div aria-hidden="true" className={`hidden h-9 w-9 items-center sm:flex justify-center rounded-xl border border-[#E7D49C]/60 bg-[#FFF8E5] text-[#AD8425] ${index % 2 === 0 ? "rotate-6" : "-rotate-6"}`}><Trophy className="h-4 w-4" /></div>
                   </div>
-                  <h3 className="relative mt-5 flex-1 break-words text-xl font-bold leading-snug tracking-[-0.02em] text-[#142A52]">{winner.prize}</h3>
-                  <div className="relative mt-5 flex items-center gap-2 border-t border-[#DDE6F2] pt-3.5 text-sm text-[#5B708C]">
+                  <div className="relative min-w-0 flex-1 sm:flex sm:flex-col">
+                  <h3 className="break-words text-base font-bold leading-snug tracking-[-0.02em] text-[#142A52] sm:mt-5 sm:flex-1 sm:text-xl">{winner.prize}</h3>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[#5B708C] sm:mt-5 sm:gap-2 sm:border-t sm:border-[#DDE6F2] sm:pt-3.5 sm:text-sm">
                     <MapPin aria-hidden="true" className="h-4 w-4 shrink-0 text-[#527BB7]" />
                     <span className="break-words">{winner.city}</span>
+                  </div>
                   </div>
                 </article>
               ))}

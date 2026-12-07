@@ -64,7 +64,7 @@ export default function PrizesPage() {
             <div role="alert" className="rounded-3xl border border-red-100 bg-white py-16 text-center text-red-600 shadow-lg">{error}</div>
           ) : prizes.length === 0 ? (
             <div className="rounded-3xl border-2 border-dashed border-slate-200 bg-white py-16 text-center text-slate-500">New prizes will be announced soon.</div>
-          ) : <div className="grid items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+          ) : <div className="grid grid-cols-2 items-stretch gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {prizes.map((prize) => (
               <PrizeCard
                 gallery
