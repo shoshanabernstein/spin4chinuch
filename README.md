@@ -11,6 +11,8 @@ Spin4Chinuch is a Next.js fundraising campaign for Chinuch Yehudi USA. Donors pu
 
 ## Stripe webhook
 
+Optional donor and payment sync: [Bloomerang setup](docs/bloomerang-setup.md).
+
 Configure Stripe to send `payment_intent.succeeded` events to:
 
 ```text

@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { settlePayment } from "@/lib/server/settle-payment";
 import { deliverPurchaseEmail } from "@/lib/server/deliver-purchase-email";
 import { isValidSpinPayment } from "@/lib/spin-pricing";
+import { syncBloomerangPayment } from "@/lib/server/bloomerang";
 
 const secretKey = process.env.STRIPE_SECRET_KEY;
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -23,6 +24,20 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error("Stripe webhook signature validation failed", error);
     return new NextResponse("Invalid signature", { status: 400 });
+  }
+
+  if (event.type === "charge.refunded") {
+    const charge = event.data.object as Stripe.Charge;
+    const paymentId = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
+    if (paymentId) {
+      try {
+        await syncBloomerangPayment(stripe, paymentId);
+      } catch (error) {
+        console.error("Bloomerang refund sync requires retry or review", paymentId, error);
+        return NextResponse.json({ error: "Unable to sync refund" }, { status: 500 });
+      }
+    }
+    return NextResponse.json({ received: true });
   }
 
   if (event.type !== "payment_intent.succeeded") {
@@ -54,12 +69,18 @@ export async function POST(req: Request) {
   }
 
   if (settlement.status === "succeeded") {
-    try {
-      await deliverPurchaseEmail(stripe, paymentIntent.id);
-    } catch (error) {
-      // Keep credited spins available while Stripe retries email delivery.
-      console.error("Purchase confirmation email needs another attempt", paymentIntent.id, error);
-      return NextResponse.json({ error: "Unable to confirm purchase email delivery" }, { status: 500 });
+    const results = await Promise.allSettled([
+      deliverPurchaseEmail(stripe, paymentIntent.id),
+      syncBloomerangPayment(stripe, paymentIntent.id),
+    ]);
+    for (const [index, result] of results.entries()) {
+      if (result.status === "rejected") {
+        // Credited spins remain usable while Stripe retries each independent task.
+        console.error(index === 0 ? "Purchase email needs another attempt" : "Bloomerang sync needs retry or review", paymentIntent.id, result.reason);
+      }
+    }
+    if (results.some(result => result.status === "rejected")) {
+      return NextResponse.json({ error: "Purchase follow-up requires retry" }, { status: 500 });
     }
   }
 

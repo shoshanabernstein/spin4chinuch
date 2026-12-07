@@ -187,7 +187,7 @@ test('provider failure leaves purchase eligible for a safe webhook retry', async
   assert.equal(d.payment.metadata.purchase_confirmation_email_id, undefined);
 });
 
-function webhook({ status = 'succeeded', emailError = false, creditError = false, eventType = 'payment_intent.succeeded' } = {}) {
+function webhook({ status = 'succeeded', emailError = false, creditError = false, crmError = false, eventType = 'payment_intent.succeeded' } = {}) {
   const calls = [];
   const payment = { id: 'pi_test', currency: 'usd', amount_received: 3600, metadata: { userId: 'user', spins: '2' } };
   class Stripe { webhooks = { constructEvent: () => ({ type: eventType, data: { object: payment } }) }; }
@@ -195,6 +195,7 @@ function webhook({ status = 'succeeded', emailError = false, creditError = false
     'next/server': { NextResponse: Response }, stripe: Stripe,
     '@/lib/server/settle-payment': { settlePayment: async () => { calls.push('credit'); if (creditError) throw new Error('Credit failed'); return { status, spins: 2 }; } },
     '@/lib/server/deliver-purchase-email': { deliverPurchaseEmail: async () => { calls.push('email'); if (emailError) throw new Error('Email failed'); } },
+    '@/lib/server/bloomerang': { syncBloomerangPayment: async () => { calls.push('crm'); if (crmError) throw new Error('CRM failed'); } },
   }, { STRIPE_SECRET_KEY: 'fake', STRIPE_WEBHOOK_SECRET: 'fake' });
   return { calls, payment, run: signature => POST(new Request('https://example.invalid/api/webhook', { method: 'POST', headers: signature === false ? {} : { 'stripe-signature': 'fake' }, body: '{}' })) };
 }
@@ -202,7 +203,7 @@ function webhook({ status = 'succeeded', emailError = false, creditError = false
 test('webhook emails only after successful credit; refunds and unrelated events never send', async () => {
   const success = webhook();
   assert.equal((await success.run()).status, 200);
-  assert.deepEqual(success.calls, ['credit', 'email']);
+  assert.deepEqual(success.calls, ['credit', 'email', 'crm']);
   for (const status of ['refunded', 'refund_pending']) {
     const d = webhook({ status });
     assert.equal((await d.run()).status, 200);
@@ -214,10 +215,10 @@ test('webhook emails only after successful credit; refunds and unrelated events 
 });
 
 test('webhook failures request retries; missing signatures and invalid purchase values cannot send', async () => {
-  for (const options of [{ emailError: true }, { creditError: true }]) {
+  for (const options of [{ emailError: true }, { creditError: true }, { crmError: true }]) {
     const d = webhook(options);
     assert.equal((await d.run()).status, 500);
-    assert.deepEqual(d.calls, options.creditError ? ['credit'] : ['credit', 'email']);
+    assert.deepEqual(d.calls, options.creditError ? ['credit'] : ['credit', 'email', 'crm']);
   }
   const unsigned = webhook();
   assert.equal((await unsigned.run(false)).status, 400);

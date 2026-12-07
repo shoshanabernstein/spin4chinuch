@@ -4,7 +4,9 @@ Subject: **Spin For Chinuch**
 
 Sender: **Spin for Chinuch <prizes@spinforchinuchyehudi.com>**
 
-The entire static wheel links to `https://www.spinforchinuchyehudi.com`.
+The email includes a prominent “Click here to buy spins” button linking directly
+to `https://www.spinforchinuchyehudi.com/buy-spins`. The static wheel links to the
+campaign homepage.
 
 - `spin-to-win.html`: email HTML, with the wheel referenced by Content-ID.
 - `spin-to-win-wheel-landscape.png`: current inline image; Content-ID `spin-to-win-wheel`.
@@ -23,8 +25,9 @@ file is for viewing locally. No publicly hosted image URLs are required.
 The logo and wheel link to the campaign homepage; the mission link opens
 `https://chinuchyehudiusa.org/`.
 
-The layout fills the email's available width on desktop, with headline/steps and
-wheel side by side. Below 700px it stacks for phones. Email applications control
+The layout fills the email's available width on desktop, with the headline, buy
+button, “3 Easy Steps” heading and steps beside the wheel. Below 700px it stacks
+for phones. Email applications control
 the available reading-pane width; the HTML does not impose a 600px card limit.
 
 ## Newspaper ad
