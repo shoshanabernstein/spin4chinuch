@@ -40,7 +40,7 @@ test('compact receipt uses actual purchase values without images or attachments'
   assert.equal(email.subject, 'Thank you for your purchase');
   assert.equal(email.to, 'buyer@example.invalid');
   assert.equal(email.from, 'Spin for Chinuch Yehudi <info@spinforchinuchyehudi.com>');
-  assert.equal(email.replyTo, 'spinforchinuchyehudi@gmail.com');
+  assert.equal(email.replyTo, 'info@spinforchinuchyehudi.com');
   assert.match(email.html, />3<\/td>/);
   assert.match(email.html, /\$54\.00/);
   assert.match(email.html, /Your purchase receipt/);

@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/server/supabase";
 import { referralRewardEmailContent } from "@/lib/server/referral-reward-content";
 
 const FROM = "Spin for Chinuch Yehudi <info@spinforchinuchyehudi.com>";
-const REPLY_TO = "spinforchinuchyehudi@gmail.com";
+const REPLY_TO = "info@spinforchinuchyehudi.com"; // Forwarded to the campaign Gmail by /api/inbound-email.
 // Resend keeps idempotency keys for 24 hours; only email rewards granted within that window.
 const SEND_WINDOW_MS = 23 * 60 * 60 * 1000;
 

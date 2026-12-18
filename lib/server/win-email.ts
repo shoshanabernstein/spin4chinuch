@@ -1,6 +1,6 @@
 import { Resend } from "resend";
 
-const REPLY_TO_EMAIL = "spinforchinuchyehudi@gmail.com";
+const REPLY_TO_EMAIL = "info@spinforchinuchyehudi.com"; // Forwarded to the campaign Gmail by /api/inbound-email.
 const SPONSOR_EMAIL_FROM = "Spin for Chinuch Yehudi <info@spinforchinuchyehudi.com>";
 const DEFAULT_SITE_URL = "https://www.spinforchinuchyehudi.com";
 // Images load from the same domain the email is sent from; a mismatched host looks suspicious to spam filters.

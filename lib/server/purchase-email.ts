@@ -41,7 +41,7 @@ export async function sendPurchaseConfirmation(
   const { data, error } = await new Resend(apiKey).emails.send({
     from: PURCHASE_EMAIL_FROM,
     to: email,
-    replyTo: "spinforchinuchyehudi@gmail.com",
+    replyTo: "info@spinforchinuchyehudi.com",
     subject: PURCHASE_EMAIL_SUBJECT,
     html: html.replaceAll("{{spins}}", String(purchase.spins)).replaceAll("{{amount}}", amount),
     text: text.replaceAll("{{spins}}", String(purchase.spins)).replaceAll("{{amount}}", amount),

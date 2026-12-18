@@ -1,7 +1,7 @@
 import { PDFDocument, PDFFont, StandardFonts, rgb } from "pdf-lib";
 import { Resend } from "resend";
 
-export const REPLY_TO_EMAIL = "spinforchinuchyehudi@gmail.com";
+export const REPLY_TO_EMAIL = "info@spinforchinuchyehudi.com"; // Forwarded to the campaign Gmail by /api/inbound-email.
 export const SENDER_NAME = "Spin for Chinuch Yehudi";
 // Receipts send from info@ on the verified Resend domain.
 export const SENDER_ADDRESS = "info@spinforchinuchyehudi.com";

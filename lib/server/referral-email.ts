@@ -2,7 +2,7 @@ import { Resend } from "resend";
 import { unsubscribeLinks } from "@/lib/server/unsubscribe";
 
 const FROM = "Spin for Chinuch Yehudi <info@spinforchinuchyehudi.com>";
-const REPLY_TO = "spinforchinuchyehudi@gmail.com";
+const REPLY_TO = "info@spinforchinuchyehudi.com"; // Forwarded to the campaign Gmail by /api/inbound-email.
 const DEFAULT_SITE_URL = "https://www.spinforchinuchyehudi.com";
 const ORG_LINE = "Chinuch Yehudi USA Inc. · 135 Cables Ave, Waterbury, CT 06710";
 
