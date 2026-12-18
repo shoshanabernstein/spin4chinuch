@@ -58,7 +58,7 @@ function SignupForm() {
   const searchParams = useSearchParams();
   const requestedRedirect = searchParams.get("redirect");
   const redirectTo = requestedRedirect?.startsWith("/") && !requestedRedirect.startsWith("//") && !requestedRedirect.includes("\\")
-    ? requestedRedirect : "/dashboard";
+    ? requestedRedirect : "/";
   const loginHref = `/login?redirect=${encodeURIComponent(redirectTo)}`;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");

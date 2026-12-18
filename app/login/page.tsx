@@ -15,7 +15,7 @@ function LoginForm() {
 
   const requestedRedirect = searchParams.get("redirect");
   const redirectTo = requestedRedirect?.startsWith("/") && !requestedRedirect.startsWith("//") && !requestedRedirect.includes("\\")
-    ? requestedRedirect : "/dashboard";
+    ? requestedRedirect : "/";
 
   const { user, loading: authLoading } = useAuth();
 
