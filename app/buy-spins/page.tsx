@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/components/AuthProvider";
 import { useRouter } from "next/navigation";
 import { useDiscountBalance } from "@/components/useDiscountBalance";
 import { X } from "lucide-react";
@@ -42,6 +43,19 @@ export default function BuySpinsPage() {
 
   const [clientSecret, setClientSecret] = useState("");
   const [showPayment, setShowPayment] = useState(false);
+  // "Refer a friend" pop-up shown once per visit when a signed-in buyer first clicks checkout.
+  const { user: signedInUser } = useAuth();
+  const [showReferralPrompt, setShowReferralPrompt] = useState(false);
+  const [refreshingDiscount, setRefreshingDiscount] = useState(false);
+  const referralPromptShown = useRef(false);
+  // Practice mode (local computer only, add ?practice to the address): shows the pop-up without
+  // signing in; invites and checkout are pretend, so nothing is sent, charged or credited.
+  const [practice, setPractice] = useState(false);
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    const timer = setTimeout(() => setPractice(new URLSearchParams(window.location.search).has("practice")), 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   const subtotal = getSpinOrderAmount(quantity, packageId) / 100;
   const discount = Math.min(subtotal, discounts.balanceCents / 100);
@@ -61,6 +75,36 @@ export default function BuySpinsPage() {
 
     fetchPrizes();
   }, []);
+
+  useEffect(() => {
+    if (!showReferralPrompt) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setShowReferralPrompt(false);
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [showReferralPrompt]);
+
+  function requestCheckout() {
+    if ((signedInUser || practice) && !referralPromptShown.current) {
+      referralPromptShown.current = true;
+      setShowReferralPrompt(true);
+      return;
+    }
+    if (practice) { toast("Practice only: this is where the payment form would open."); return; }
+    void startCheckout();
+  }
+
+  function continueFromReferralPrompt() {
+    setShowReferralPrompt(false);
+    if (practice) { toast("Practice only: this is where the payment form would open."); return; }
+    void startCheckout();
+  }
+
+  async function refreshAfterInvite() {
+    setRefreshingDiscount(true);
+    try { await discounts.refresh(); } finally { setRefreshingDiscount(false); }
+  }
 
   useEffect(() => {
     if (!showPayment) return;
@@ -144,6 +188,7 @@ export default function BuySpinsPage() {
         </div>
 
         <div className="app-container">
+          {practice && <p role="status" className="rounded-2xl border-2 border-dashed border-[#C9A44D] bg-[#FFF8E1] p-3 text-center text-sm font-bold text-[#6B5414]">Practice mode: nothing here is real. Invites aren&apos;t sent and checkout doesn&apos;t open. Refresh to see the pop-up again.</p>}
 
           {/* Hero */}
           <BuySpinsHero />
@@ -172,7 +217,7 @@ export default function BuySpinsPage() {
               discountBalance={discounts.balanceCents / 100}
               loading={loading}
               purchaseBlockedLabel={discounts.loading ? "Checking discount..." : discounts.error ? "Discount unavailable; refresh to retry" : sales.remaining === 0 ? "Sold out" : sales.remaining === null ? (sales.unavailable ? "Sales unavailable" : "Checking availability…") : quantity > sales.remaining ? `Only ${sales.remaining} spins remain` : undefined}
-              onStartCheckout={startCheckout}
+              onStartCheckout={requestCheckout}
             />
           </section>
 
@@ -185,6 +230,35 @@ export default function BuySpinsPage() {
           </section>
 
         </div>
+
+        {/* Refer-a-friend pop-up before checkout */}
+        {showReferralPrompt && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="refer-popup-title">
+            <div onClick={() => setShowReferralPrompt(false)} className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
+            <div className={`relative w-full max-w-2xl ${fun.pop}`}>
+              <button
+                type="button"
+                onClick={() => setShowReferralPrompt(false)}
+                aria-label="Close"
+                className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+              >
+                <X className="h-5 w-5" />
+              </button>
+              <ReferralCard titleId="refer-popup-title" onInvited={refreshAfterInvite} practice={practice} />
+              <div className="mt-3 flex flex-col items-center gap-2 rounded-[22px] bg-white p-4 shadow-xl sm:flex-row sm:justify-between">
+                <p className="text-sm text-slate-600">Invite before you check out and your $2 comes off this order.</p>
+                <button
+                  type="button"
+                  disabled={refreshingDiscount || loading}
+                  onClick={continueFromReferralPrompt}
+                  className="w-full shrink-0 rounded-full bg-[#142A52] px-6 py-3 font-bold text-white transition hover:bg-[#1c3a6e] disabled:opacity-60 sm:w-auto"
+                >
+                  {refreshingDiscount ? "Updating your discount…" : "Continue to Checkout"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Stripe Drawer */}
         {showPayment && clientSecret && (

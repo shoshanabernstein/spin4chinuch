@@ -11,7 +11,6 @@ import toast from "react-hot-toast";
 const links = [
   { href: "/spin", label: "Spin" },
   { href: "/prizes", label: "Prizes" },
-  { href: "/winners", label: "Winners" },
 ];
 
 export default function Navbar() {

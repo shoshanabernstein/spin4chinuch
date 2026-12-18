@@ -10,7 +10,6 @@ import {
 
 const exploreLinks = [
   { href: "/prizes", label: "Prizes" },
-  { href: "/winners", label: "Winners" },
   { href: "/spin", label: "Spin the Wheel" },
   { href: "/dashboard", label: "Dashboard" },
 ];

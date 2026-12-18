@@ -60,7 +60,7 @@ Use `.env.example` as the configuration inventory and supply real values securel
 - `app/buy-spins/page.tsx`, `components/buy-spins/`: purchase selector, carousel, order summary and Stripe checkout.
 - `app/spin/page.tsx`, `components/PrizeWheel/`, `lib/wheel-feedback.ts`: wheel UI, result reveal, retry recovery and sound.
 - `app/dashboard/page.tsx`: account balance, discounts, purchase spending and results.
-- `app/prizes/page.tsx`, `app/winners/page.tsx`: public prize and winner views.
+- `app/prizes/page.tsx`: public prize view. (The public winners page was removed 2026-12-18; `/winners` redirects home.)
 - `app/login`, `signup`, `forgot-password`, `reset-password`: account flows.
 - `components/AuthProvider.tsx`, `ProtectedRoute.tsx`, `lib/auth-fetch.ts`: client authentication support.
 - `app/admin/`: dashboard, prizes, users, winners, outcomes and Bloomerang controls.
