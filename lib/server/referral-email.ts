@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { unsubscribeLinks } from "@/lib/server/unsubscribe";
 
 const FROM = "Spin for Chinuch Yehudi <info@spinforchinuchyehudi.com>";
 const REPLY_TO = "spinforchinuchyehudi@gmail.com";
@@ -32,7 +33,7 @@ You can take a look here: ${siteUrl}
 With gratitude,
 Chinuch Yehudi
 
-You received this email because ${name} entered your address on our website. We won't email you again unless you sign up. If you'd prefer not to hear from us, just reply with "unsubscribe".
+You received this email because ${name} entered your address on our website. We won't email you again unless you sign up. To stop these emails, unsubscribe here: ${unsubscribeLinks(inviteeEmail).pageUrl}
 
 ${ORG_LINE}`;
 
@@ -44,7 +45,7 @@ ${ORG_LINE}`;
 <p>${safeName} also asked us to pass along a welcome gift: if you sign up with this email address (${escapeHtml(inviteeEmail)}), $10 comes off your first spins. And when you join in, ${safeName} gets an extra spin as a thank-you.</p>
 <p>You can take a look here: <a href="${siteUrl}" style="color:#2f6ed8">${siteUrl.replace(/^https?:\/\//, "")}</a></p>
 <p>With gratitude,<br>Chinuch Yehudi</p>
-<p style="margin-top:28px;font-size:12px;color:#7b8da3">You received this email because ${safeName} entered your address on our website. We won&rsquo;t email you again unless you sign up. If you&rsquo;d prefer not to hear from us, just <a href="mailto:${REPLY_TO}?subject=Unsubscribe" style="color:#7b8da3">reply with &ldquo;unsubscribe&rdquo;</a>.<br>${ORG_LINE}</p>
+<p style="margin-top:28px;font-size:12px;color:#7b8da3">You received this email because ${safeName} entered your address on our website. We won&rsquo;t email you again unless you sign up. <a href="${unsubscribeLinks(inviteeEmail).pageUrl}" style="color:#7b8da3">Unsubscribe</a> to stop these emails.<br>${ORG_LINE}</p>
 </div>`;
   return { subject, text, html };
 }
@@ -55,8 +56,11 @@ export async function sendReferralEmail(to: string, referrerName: string) {
   const { subject, text, html } = referralEmailContent(referrerName, to);
   const { data, error } = await new Resend(apiKey).emails.send({
     from: FROM, to, replyTo: REPLY_TO, subject, text, html,
-    // Lets mail apps show their own "Unsubscribe" button; inbox providers expect it on invitations.
-    headers: { "List-Unsubscribe": `<mailto:${REPLY_TO}?subject=Unsubscribe>` },
+    // Lets mail apps show their own one-click "Unsubscribe" button, which Gmail and Yahoo look for.
+    headers: {
+      "List-Unsubscribe": `<${unsubscribeLinks(to).oneClickUrl}>, <mailto:${REPLY_TO}?subject=Unsubscribe>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    },
   });
   if (error || !data?.id) throw new Error(error?.message || "The email service did not confirm the invitation was sent");
   return data.id;

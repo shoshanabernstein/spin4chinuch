@@ -26,6 +26,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   }
 
+  // People who unsubscribed from invite emails can't be invited again.
+  const { data: unsubscribed, error: unsubscribeError } = await supabaseAdmin.rpc("is_unsubscribed", { p_email: email });
+  if (unsubscribeError) console.error("Unsubscribe check failed", unsubscribeError);
+  if (unsubscribed === true) {
+    return NextResponse.json({ error: "This person asked not to receive our emails, so we can't send them an invitation." }, { status: 409 });
+  }
+
   const { data: referral, error } = await supabaseAdmin.rpc("create_referral", { p_referrer: user.id, p_email: email });
   if (error) {
     const known = error.code === "P0001";
