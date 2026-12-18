@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
+import { supabaseAdmin } from "@/lib/server/supabase";
 
 // Email sent to any address @spinforchinuchyehudi.com (such as replies to info@) reaches Resend,
 // which calls this address. We forward the message, attachments included, to the campaign Gmail.
@@ -30,6 +31,18 @@ export async function POST(req: Request) {
     });
   } catch {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+  }
+
+  if (event.type === "email.bounced") {
+    // An invite to an address that doesn't exist: take back the inviter's $2.
+    const { data: matched, error: reverseError } = await supabaseAdmin.rpc("reverse_bounced_referral", { p_email_id: event.data.email_id });
+    if (reverseError) {
+      console.error("Bounced referral reversal failed", event.data.email_id, reverseError);
+      return NextResponse.json({ error: "Reversal failed" }, { status: 503 });
+    }
+    // A bounce can arrive before the invite is recorded; an error status makes Resend try again later.
+    if (!matched && event.data.tags?.kind === "referral") return NextResponse.json({ error: "Invite not recorded yet" }, { status: 409 });
+    return NextResponse.json({ reversed: matched === true });
   }
 
   if (event.type !== "email.received") return NextResponse.json({ ignored: event.type });

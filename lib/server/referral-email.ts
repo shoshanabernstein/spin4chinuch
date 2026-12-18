@@ -61,6 +61,8 @@ export async function sendReferralEmail(to: string, referrerName: string) {
       "List-Unsubscribe": `<${unsubscribeLinks(to).oneClickUrl}>, <mailto:${REPLY_TO}?subject=Unsubscribe>`,
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     },
+    // Lets the bounce handler know this was an invite (see /api/inbound-email).
+    tags: [{ name: "kind", value: "referral" }],
   });
   if (error || !data?.id) throw new Error(error?.message || "The email service did not confirm the invitation was sent");
   return data.id;
