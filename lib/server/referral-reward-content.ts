@@ -8,7 +8,8 @@ function escapeHtml(value: string) {
 /** The thank-you a referrer receives when their invited friend buys spins for the first time. */
 export function referralRewardEmailContent(referrerFirstName: string, friendName: string) {
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/$/, "");
-  const spinUrl = `${siteUrl}/spin`;
+  // Through the login page: signed-in people go straight on to /spin, others sign in first.
+  const spinUrl = `${siteUrl}/login?redirect=%2Fspin`;
   const hello = referrerFirstName.trim() ? `Hi ${referrerFirstName.trim()},` : "Hi,";
   const friend = friendName.replace(/[\r\n]+/g, " ").trim() || "The friend you invited";
   const subject = "You earned a free spin";

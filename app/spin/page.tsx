@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/components/AuthProvider";
-import PrizeWheel from "@/components/PrizeWheel/PrizeWheel";
+import PrizeWheel, { WHEEL_REVEAL_SECONDS, WHEEL_SLOW_START_SECONDS } from "@/components/PrizeWheel/PrizeWheel";
 import WinnersFeed from "@/components/spin/WinnersFeed";
 import { supabase } from "@/lib/supabase";
 
@@ -84,11 +84,21 @@ export default function SpinPage() {
   const actualRotation = useRef(8);
   const pendingResult = useRef<(() => void) | null>(null);
   const winSound = useRef<HTMLAudioElement>(null);
-  const confettiTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resultCardRef = useRef<HTMLDivElement>(null);
   const [confettiSize, setConfettiSize] = useState({ width: 0, height: 0 });
   const [screenSize, setScreenSize] = useState({ width: 0, height: 0 });
   const [suspenseStep, setSuspenseStep] = useState(0);
+  // Suspense extras for the final spin: when it started, the drumroll, and the spotlight.
+  const revealStartedAt = useRef(0);
+  const drumroll = useRef<AudioBufferSourceNode | null>(null);
+  const spotlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [spotlight, setSpotlight] = useState(false);
+
+  // The spotlight also dims the site's header and footer.
+  useEffect(() => {
+    document.body.classList.toggle("spin-spotlight", spotlight);
+    return () => document.body.classList.remove("spin-spotlight");
+  }, [spotlight]);
 
   // Rotating "suspense" messages while the wheel is turning.
   useEffect(() => {
@@ -134,8 +144,8 @@ export default function SpinPage() {
       pendingResult.current = null;
       void audioContext.current?.close();
       audioContext.current = null;
-      if (confettiTimer.current) clearTimeout(confettiTimer.current);
       if (revealTimer.current) clearTimeout(revealTimer.current);
+      if (spotlightTimer.current) clearTimeout(spotlightTimer.current);
     };
   }, []);
 
@@ -345,7 +355,11 @@ export default function SpinPage() {
 
     setSpinPhase("revealing");
     playWhoosh();
-    const landingRotation = landingStart + 360 * 7 + landingOffset;
+    revealStartedAt.current = performance.now();
+    playDrumroll();
+    if (spotlightTimer.current) clearTimeout(spotlightTimer.current);
+    spotlightTimer.current = setTimeout(() => setSpotlight(true), WHEEL_SLOW_START_SECONDS * 1000);
+    const landingRotation = landingStart + 360 * 5 + landingOffset;
     setRotation(landingRotation);
     setRemainingSpins(
       data.remainingSpins ?? Math.max(remainingSpins - 1, 0)
@@ -357,6 +371,8 @@ export default function SpinPage() {
       // Leave the wheel exactly where it landed (re-targeting it here made it creep on).
       pendingResult.current = null;
       actualRotation.current = landingRotation;
+      revealStartedAt.current = 0;
+      stopDrumroll();
 
       // Step 1: the landing slice lights up with a chime. Step 2: the result card flips open.
       setHighlightIndex(index);
@@ -376,6 +392,7 @@ export default function SpinPage() {
         void winSound.current.play().catch(() => undefined);
       }
 
+      setSpotlight(false);
       setWinner(resultLabel);
       setDidWin(won);
       setShowConfetti(won);
@@ -385,12 +402,7 @@ export default function SpinPage() {
       void loadUserStats();
       void discounts.refresh();
 
-      if (won) {
-        confettiTimer.current = setTimeout(
-          () => setShowConfetti(false),
-          4500
-        );
-      }
+      // Confetti keeps falling until they close the result or spin again.
 
       if (spinAgain) {
         toast.success("Lucky you! Spin again — this spin was returned to your balance.");
@@ -458,13 +470,15 @@ export default function SpinPage() {
   function playWheelTick() {
     const context = audioContext.current;
     if (!context || context.state !== "running") return;
+    const progress = revealStartedAt.current ? (performance.now() - revealStartedAt.current) / (WHEEL_REVEAL_SECONDS * 1000) : 0;
+    const late = Math.min(Math.max((progress - 0.55) / 0.45, 0), 1);
     const start = context.currentTime;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.type = "triangle";
-    oscillator.frequency.setValueAtTime(1600, start);
-    oscillator.frequency.exponentialRampToValueAtTime(500, start + 0.014);
-    gain.gain.setValueAtTime(0.035, start);
+    oscillator.frequency.setValueAtTime(1600 - 650 * late, start);
+    oscillator.frequency.exponentialRampToValueAtTime(500 - 220 * late, start + 0.014);
+    gain.gain.setValueAtTime(0.035 * (1 + 1.8 * late), start);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.018);
     oscillator.connect(gain);
     gain.connect(context.destination);
@@ -483,7 +497,7 @@ export default function SpinPage() {
     clickFilter.type = "highpass";
     clickFilter.frequency.value = 1800;
     const clickGain = context.createGain();
-    clickGain.gain.value = 0.09;
+    clickGain.gain.value = 0.09 * (1 + 1.5 * late);
     click.connect(clickFilter);
     clickFilter.connect(clickGain);
     clickGain.connect(context.destination);
@@ -491,8 +505,49 @@ export default function SpinPage() {
     click.start(start);
   }
 
+  // A soft drumroll over the last 3 seconds of the spin, growing louder until the wheel lands.
+  function playDrumroll() {
+    const context = audioContext.current;
+    if (!context || context.state !== "running") return;
+    try {
+      stopDrumroll();
+      const length = 3;
+      const rate = context.sampleRate;
+      const buffer = context.createBuffer(1, Math.floor(rate * length), rate);
+      const samples = buffer.getChannelData(0);
+      const hitsPerSecond = 22;
+      for (let i = 0; i < samples.length; i++) {
+        const t = i / rate;
+        const sinceHit = t % (1 / hitsPerSecond);
+        const crescendo = 0.15 + 0.85 * Math.pow(t / length, 1.6);
+        samples[i] = (Math.random() * 2 - 1) * Math.exp(-sinceHit * 55) * crescendo;
+      }
+      const roll = context.createBufferSource();
+      roll.buffer = buffer;
+      const filter = context.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 2200;
+      const gain = context.createGain();
+      gain.gain.value = 0.16;
+      roll.connect(filter);
+      filter.connect(gain);
+      gain.connect(context.destination);
+      roll.onended = () => { roll.disconnect(); filter.disconnect(); gain.disconnect(); if (drumroll.current === roll) drumroll.current = null; };
+      roll.start(context.currentTime + Math.max(WHEEL_REVEAL_SECONDS - length, 0));
+      drumroll.current = roll;
+    } catch { /* Sound is optional. */ }
+  }
+
+  function stopDrumroll() {
+    try { drumroll.current?.stop(); } catch { /* Already stopped. */ }
+    drumroll.current = null;
+  }
+
   function closeResult() {
     // Back to the wheel as it looks when the page opens.
+    if (spotlightTimer.current) clearTimeout(spotlightTimer.current);
+    setSpotlight(false);
+    stopDrumroll();
     setHighlightIndex(null);
     setWheelRound((round) => round + 1);
     setWinner("");
@@ -507,7 +562,7 @@ export default function SpinPage() {
   return (
     <>
       <div className="relative h-[calc(100dvh-5rem)] overflow-hidden bg-[#071628] sm:h-[calc(100dvh-6rem)]">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-700" style={{ opacity: spotlight ? 0.3 : undefined }}>
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_30%,#0C1C32_0%,#09182C_45%,#061222_80%)]" />
           <div className="absolute left-1/2 top-28 h-[min(110vw,900px)] w-[min(110vw,900px)] -translate-x-1/2 rounded-full border border-[#8DB9F4]/[0.08] bg-[conic-gradient(from_20deg,transparent,rgba(94,156,244,.08),transparent_35%,rgba(216,179,79,.06),transparent_75%)]" />
           <div className="absolute left-1/2 top-36 h-[min(95vw,800px)] w-[min(95vw,800px)] -translate-x-1/2 rounded-full border border-[#D8B34F]/[0.07]" />
@@ -528,7 +583,7 @@ export default function SpinPage() {
 
 
           <section className="relative mx-auto flex w-full flex-col items-center xl:grid xl:grid-cols-[minmax(240px,1fr)_minmax(0,min(1100px,calc(100dvh-136px)))_minmax(240px,1fr)] xl:gap-10 2xl:gap-14">
-            <div className="hidden xl:col-start-1 xl:row-start-1 xl:flex xl:h-[calc(100dvh-170px)] xl:w-[190px] xl:self-center xl:justify-self-center">
+            <div className="hidden transition-opacity duration-700 xl:col-start-1 xl:row-start-1 xl:flex xl:h-[calc(100dvh-170px)] xl:w-[190px] xl:self-center xl:justify-self-center" style={{ opacity: spotlight ? 0.3 : undefined }}>
               <WinnersFeed className="h-full w-full" />
             </div>
 
@@ -584,7 +639,7 @@ export default function SpinPage() {
               </p>}
             </div>
 
-            <aside aria-label="Spin statistics" className="flex w-full max-w-[640px] flex-col gap-3 px-1 sm:px-6 xl:col-start-3 xl:w-full xl:max-w-[260px] xl:justify-self-start xl:gap-4 xl:px-0">
+            <aside aria-label="Spin statistics" style={{ opacity: spotlight ? 0.3 : undefined }} className="transition-opacity duration-700 flex w-full max-w-[640px] flex-col gap-3 px-1 sm:px-6 xl:col-start-3 xl:w-full xl:max-w-[260px] xl:justify-self-start xl:gap-4 xl:px-0">
               <dl className="grid auto-cols-fr grid-flow-col overflow-hidden rounded-[24px] xl:grid-flow-row border border-[#E8CD7A]/25 bg-gradient-to-br from-[#203854]/95 via-[#142A44]/95 to-[#0D2038]/95 shadow-[inset_0_1px_0_rgba(255,255,255,.1),0_16px_36px_rgba(0,0,0,.2)] xl:grid-cols-1">
               {[
                 {
@@ -647,8 +702,8 @@ export default function SpinPage() {
                 <Confetti
                   width={screenSize.width}
                   height={screenSize.height}
-                  recycle={false}
-                  numberOfPieces={450}
+                  recycle
+                  numberOfPieces={260}
                   gravity={0.18}
                   initialVelocityY={20}
                   confettiSource={{ x: 0, y: screenSize.height, w: screenSize.width, h: 0 }}
@@ -667,8 +722,8 @@ export default function SpinPage() {
                   <Confetti
                     width={confettiSize.width}
                     height={confettiSize.height}
-                    recycle={false}
-                    numberOfPieces={180}
+                    recycle
+                    numberOfPieces={70}
                     gravity={0.22}
                     initialVelocityY={18}
                     colors={["#C9A44D", "#F5DE98", "#2F6ED8", "#5E9CF4", "#FFFFFF"]}

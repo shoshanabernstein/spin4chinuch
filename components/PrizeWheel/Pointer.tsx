@@ -11,7 +11,8 @@ export default function Pointer({ muted = false, controls }: Props) {
   return (
     <div className={`pointer-events-none absolute inset-0 z-50 rotate-90 transition-opacity duration-500 ${muted ? "opacity-50" : "opacity-100"}`} aria-hidden="true">
     <motion.div
-      className="absolute -top-[5%] left-1/2 aspect-[4/5] w-[16%] -translate-x-1/2"
+      // Pulled back so the tip rests right among the pegs on the wheel's edge.
+      className="absolute -top-[10%] left-1/2 aspect-[4/5] w-[16%] -translate-x-1/2"
       animate={controls}
     >
       <svg

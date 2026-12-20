@@ -33,6 +33,11 @@ type PrizeWheelProps = {
 };
 
 const SIZE = 900;
+
+/** How long the final spin takes, in seconds (the Spin page times its sounds and spotlight from this). */
+export const WHEEL_REVEAL_SECONDS = 10;
+/** About when the fast part ends and the slow creep begins (the Spin page dims the page then). */
+export const WHEEL_SLOW_START_SECONDS = 2.8;
 const CENTER = 450;
 const RADIUS = 392;
 const COLORS = [
@@ -83,7 +88,10 @@ export default function PrizeWheel({
           previousRotation.current = current;
           onRotationUpdate(current);
           if (spinning && !document.hidden && crossedWheelBoundary(previous, current, angle)) {
-            void pointerControls.start({ rotate: [0, -3, 0], transition: { duration: 0.06, ease: "easeOut" } });
+            // The slower the wheel, the harder the arrow flicks, like it's catching on each peg.
+            const step = Math.abs(current - previous);
+            const flick = step < 1.5 ? 11 : step < 4 ? 6 : 3;
+            void pointerControls.start({ rotate: [0, -flick, 0], transition: { duration: step < 1.5 ? 0.18 : step < 4 ? 0.1 : 0.06, ease: "easeOut" } });
             onTick();
           }
         }}
@@ -97,7 +105,8 @@ export default function PrizeWheel({
           spinPhase === "requesting"
             ? { duration: 0.45, ease: "easeOut" }
             : spinPhase === "revealing"
-              ? { duration: 5.6, ease: [0.18, 0.62, 0.32, 1] }
+              // Long, gentle slow-down at the end so the last few slices creep past before it stops.
+              ? { duration: WHEEL_REVEAL_SECONDS, ease: [0.03, 0.55, 0.3, 1] }
               : { duration: 0.25, ease: "linear" }
         }
       >
@@ -142,6 +151,19 @@ export default function PrizeWheel({
             <radialGradient id="hubNavy">
               <stop offset="0%" stopColor="#234F91" />
               <stop offset="100%" stopColor="#071628" />
+            </radialGradient>
+
+            {/* Pegs: round gold posts. The shading is centered, so they look raised however the wheel turns. */}
+            <radialGradient id="pegGold" cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
+              <stop offset="0%" stopColor="#FFFDF0" />
+              <stop offset="22%" stopColor="#FBE7A1" />
+              <stop offset="55%" stopColor="#E0B54C" />
+              <stop offset="82%" stopColor="#9C7020" />
+              <stop offset="100%" stopColor="#4F370B" />
+            </radialGradient>
+            <radialGradient id="pegSocket" cx="50%" cy="50%" r="50%">
+              <stop offset="60%" stopColor="#000000" stopOpacity="0.75" />
+              <stop offset="100%" stopColor="#000000" stopOpacity="0" />
             </radialGradient>
 
             <filter id="softWheelShadow">
@@ -199,6 +221,24 @@ export default function PrizeWheel({
             />
             </g>
           ))}
+
+          {/* One peg on each slice line, right where the arrow catches, so every tick lines up with a peg. */}
+          {prizes.map((prize, index) => {
+            const pegAngle = ((index * angle - 90) * Math.PI) / 180;
+            const x = CENTER + Math.cos(pegAngle) * 403;
+            const y = CENTER + Math.sin(pegAngle) * 403;
+            return (
+              <g key={`peg-${prize.id}`}>
+                {/* The dark hole the post sits in. */}
+                <circle cx={x} cy={y} r="17" fill="url(#pegSocket)" />
+                {/* The post's side (a darker gold band), then its domed top with a shine in the middle. */}
+                <circle cx={x} cy={y} r="12.5" fill="#7A5513" stroke="#3E2A06" strokeWidth="1.2" />
+                <circle cx={x} cy={y} r="10.5" fill="url(#pegGold)" />
+                <circle cx={x} cy={y} r="10.5" fill="none" stroke="#FFF3C4" strokeOpacity="0.55" strokeWidth="1" />
+                <circle cx={x} cy={y} r="3" fill="#FFFFFF" opacity="0.9" />
+              </g>
+            );
+          })}
 
           {Array.from({ length: 32 }).map((_, index) => {
             const lightAngle = (index / 32) * Math.PI * 2;
