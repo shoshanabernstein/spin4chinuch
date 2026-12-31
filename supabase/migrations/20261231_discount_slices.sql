@@ -8,6 +8,10 @@
 
 begin;
 
+-- The fixed-pool guard blocks adding or switching slices on/off; lift it just for this change
+-- (the same way the "?" slice was added), then put it back below.
+drop trigger fixed_pool_outcome_guard on public.wheel_outcomes;
+
 insert into public.wheel_outcomes (type, prize_id, label, probability, active, created_at) values
   ('loss', null, '$5 off', 1, true, '2026-07-01'),
   ('loss', null, '$2 off', 1, true, '2026-08-10'),
@@ -21,6 +25,13 @@ where type = 'loss' and prize_id is null and label in ('$2 off', '$3 off', '$4 o
 
 update public.wheel_outcomes set active = false
 where type = 'loss' and prize_id is null and label = '?';
+
+create trigger fixed_pool_outcome_guard before insert or update or delete on public.wheel_outcomes
+for each row execute function campaign_pool.guard_outcome();
+
+-- Discount awards were limited to $1-$4; allow $5 too (keep $1 for past awards).
+alter table campaign_discounts.awards drop constraint awards_amount_check;
+alter table campaign_discounts.awards add constraint awards_amount_check check (amount in (100, 200, 300, 400, 500));
 
 create or replace function public.perform_spin(p_user_id uuid)
 returns jsonb
