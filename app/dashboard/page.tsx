@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable react-hooks/set-state-in-effect */
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useDiscountBalance } from "@/components/useDiscountBalance";
 import ProtectedRoute from "@/components/ProtectedRoute";
@@ -21,13 +21,36 @@ import {
   CircleDashed,
   Trophy,
   Tag,
+  Download,
 } from "lucide-react";
 
 type Win = {
-  id: string;
+  id: number;
   prize: string;
-  created_at: string;
+  sponsor: string | null;
+  wonAt: string;
+  status: "Delivered" | "Pending" | "Cancelled";
+  hasPdf: boolean;
 };
+
+const STATUS_STYLES: Record<Win["status"], string> = {
+  Delivered: "bg-green-100 text-green-700",
+  Pending: "bg-amber-100 text-amber-800",
+  Cancelled: "bg-slate-100 text-slate-500",
+};
+
+/** How many prizes show before "View all". */
+const PRIZES_SHOWN = 5;
+
+/** Sample prizes for practice mode (local computer only, add ?practice to the address). */
+const PRACTICE_PRIZES: Win[] = [
+  { id: -1, prize: "$100 Gemberry Gift Card", sponsor: "Gemberry", wonAt: "2026-12-28T15:00:00Z", status: "Delivered", hasPdf: true },
+  { id: -2, prize: "Full Face by Mimi Mizrachi", sponsor: "Mimi Mizrachi", wonAt: "2026-12-24T19:30:00Z", status: "Pending", hasPdf: false },
+  { id: -3, prize: "$5 Target Gift Card", sponsor: "Target", wonAt: "2026-12-20T17:10:00Z", status: "Delivered", hasPdf: true },
+  { id: -4, prize: "Massage by Devorah", sponsor: "Devorah", wonAt: "2026-12-15T21:45:00Z", status: "Delivered", hasPdf: false },
+  { id: -5, prize: "$36 Rita's Gift Card", sponsor: "Rita's", wonAt: "2026-12-10T14:20:00Z", status: "Delivered", hasPdf: true },
+  { id: -6, prize: "$5 CVS Gift Card", sponsor: "CVS", wonAt: "2026-12-06T16:05:00Z", status: "Delivered", hasPdf: true },
+];
 
 export default function DashboardPage() {
   const discounts = useDiscountBalance();
@@ -36,8 +59,23 @@ export default function DashboardPage() {
   const [donations, setDonations] = useState(0);
   const [wins, setWins] = useState<Win[]>([]);
   const [role, setRole] = useState("");
+  const [prizesError, setPrizesError] = useState(false);
+  const [showAllPrizes, setShowAllPrizes] = useState(false);
+  const [downloading, setDownloading] = useState<number | null>(null);
+  const [downloadError, setDownloadError] = useState("");
+  const [practice, setPractice] = useState(false);
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    const timer = setTimeout(() => {
+      if (!new URLSearchParams(window.location.search).has("practice")) return;
+      setPractice(true);
+      setWins(PRACTICE_PRIZES);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   async function loadUser() {
+    if (process.env.NODE_ENV === "development" && new URLSearchParams(window.location.search).has("practice")) return;
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -50,11 +88,11 @@ export default function DashboardPage() {
       .eq("id", user.id)
       .single();
 
-    const winsReq = supabase
-      .from("wins")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
+    // Prizes come from the server so it can mark which ones have a gift-card PDF.
+    const { data: { session } } = await supabase.auth.getSession();
+    const winsReq = fetch("/api/my-prizes", { headers: { Authorization: `Bearer ${session?.access_token ?? ""}` }, cache: "no-store" })
+      .then(async (response) => (response.ok ? ((await response.json()).prizes as Win[]) : null))
+      .catch(() => null);
 
     const paymentLogsReq = supabase
       .from("payment_logs")
@@ -63,7 +101,7 @@ export default function DashboardPage() {
 
     const [
       { data: profile },
-      { data: winsData },
+      winsData,
       { data: paymentLogsData },
     ] = await Promise.all([
       profileReq,
@@ -79,6 +117,9 @@ export default function DashboardPage() {
 
     if (winsData) {
       setWins(winsData);
+      setPrizesError(false);
+    } else {
+      setPrizesError(true);
     }
 
     const totalDonations = (paymentLogsData ?? []).reduce(
@@ -87,6 +128,32 @@ export default function DashboardPage() {
     );
 
     setDonations(totalDonations / 100);
+  }
+
+  async function downloadPdf(win: Win) {
+    if (practice) {
+      setDownloadError(`Practice only: this would download the gift card PDF for "${win.prize}".`);
+      return;
+    }
+    setDownloading(win.id);
+    setDownloadError("");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const response = await fetch(`/api/my-prizes/gift-card?win=${win.id}`, { headers: { Authorization: `Bearer ${session?.access_token ?? ""}` } });
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? "The PDF could not be downloaded.");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${win.prize.replace(/[^A-Za-z0-9 &'-]+/g, "").trim().replace(/\s+/g, "-") || "gift-card"}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch (error) {
+      setDownloadError(error instanceof Error ? error.message : "The PDF could not be downloaded.");
+    } finally {
+      setDownloading(null);
+    }
   }
 
   useEffect(() => {
@@ -99,8 +166,11 @@ export default function DashboardPage() {
     return () => window.removeEventListener("focus", onFocus);
   }, []);
 
+  // Practice mode skips the sign-in check so the sample prizes can be seen.
+  const Guard = practice ? Fragment : ProtectedRoute;
+
   return (
-    <ProtectedRoute>
+    <Guard>
       <div className="app-page">
 
         {/* Background */}
@@ -111,6 +181,7 @@ export default function DashboardPage() {
 
         {/* ✅ UNIFIED SPACING SYSTEM */}
         <div className="app-container">
+          {practice && <p role="status" className="rounded-2xl border-2 border-dashed border-[#C9A44D] bg-[#FFF8E1] p-3 text-center text-sm font-bold text-[#6B5414]">Practice mode: these are sample prizes, not real ones.</p>}
           {/* Hero */}
           <section className="page-hero">
            
@@ -210,12 +281,14 @@ export default function DashboardPage() {
 
           </div>
 
-          {/* WIN HISTORY (FULL WIDTH) */}
-          <div className="mt-8">
+          {/* MY PRIZES (FULL WIDTH) */}
+          <div className="mt-8" id="my-prizes">
             <Panel
-              title="Win History"
+              title="My Prizes"
             >
-              {wins.length === 0 ? (
+              {prizesError && wins.length === 0 ? (
+                <p className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">Your prizes could not be loaded right now. Please refresh the page to try again.</p>
+              ) : wins.length === 0 ? (
                 <div className="relative overflow-hidden rounded-[24px] border border-[#DFE7F1] bg-gradient-to-b from-[#F6F8FC] to-white px-6 py-12 text-center sm:py-14">
                   <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 h-48 w-72 -translate-x-1/2 rounded-full bg-[#E7EEF9]/60 blur-3xl" />
                   <div className="relative mx-auto max-w-sm">
@@ -224,7 +297,7 @@ export default function DashboardPage() {
                       <span className="absolute -bottom-2 left-1/2 h-px w-10 -translate-x-1/2 bg-[#D8B65C]/40" />
                     </div>
                     <h3 className="mt-7 text-2xl font-bold tracking-[-0.025em] text-[#142A52]">
-                      No wins yet
+                      No prizes yet
                     </h3>
                     <div className="mt-7">
                       <Button href="/buy-spins" variant="primary">
@@ -234,33 +307,67 @@ export default function DashboardPage() {
                   </div>
                 </div>
               ) : (
-                <div className="overflow-hidden rounded-2xl border border-slate-200 w-full">
-
-                  <div className="grid grid-cols-[1fr_auto_auto] border-b border-slate-200 bg-slate-50 px-4 sm:px-6 py-4 text-sm font-semibold uppercase tracking-wide text-slate-500">
-                    <div>Prize</div>
-                    <div>Date</div>
-                    <div>Status</div>
-                  </div>
-
-                  {wins.map((win) => (
-                    <div
-                      key={win.id}
-                      className="grid grid-cols-[1fr_auto_auto] items-center border-b border-slate-100 px-4 sm:px-6 py-5 hover:bg-slate-50 last:border-b-0"
-                    >
-                      <div className="font-semibold text-[#142A52]">
-                        {win.prize}
-                      </div>
-
-                      <div className="text-sm text-slate-500 mr-6">
-                        {new Date(win.created_at).toLocaleDateString()}
-                      </div>
-
-                      <span className="rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-700">
-                        Won
-                      </span>
+                <>
+                  <p className="mb-4 text-sm text-slate-500">
+                    {wins.length === 1 ? "You've won 1 prize." : `You've won ${wins.length} prizes.`}
+                    {" "}Delivered means your prize has been sent to you; Pending means it&apos;s on its way.
+                    {wins.some((win) => win.hasPdf) && " Gift cards that came as a PDF can be downloaded again here anytime."}
+                  </p>
+                  {downloadError && <p role="alert" className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{downloadError}</p>}
+                  <div className="w-full overflow-hidden rounded-2xl border border-slate-200">
+                    <div className="hidden grid-cols-[1fr_auto_100px_170px] gap-6 border-b border-slate-200 bg-slate-50 px-4 py-4 text-sm font-semibold uppercase tracking-wide text-slate-500 sm:grid sm:px-6">
+                      <div>Prize</div>
+                      <div>Date won</div>
+                      <div>Status</div>
+                      <div className="text-right">Gift card PDF</div>
                     </div>
-                  ))}
-                </div>
+
+                    {(showAllPrizes ? wins : wins.slice(0, PRIZES_SHOWN)).map((win) => (
+                      <div
+                        key={win.id}
+                        className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 border-b border-slate-100 px-4 py-5 last:border-b-0 hover:bg-slate-50 sm:grid-cols-[1fr_auto_100px_170px] sm:gap-6 sm:px-6"
+                      >
+                        <div>
+                          <p className="font-semibold text-[#142A52]">{win.prize}</p>
+                          {win.sponsor && <p className="text-sm text-slate-500">From {win.sponsor}</p>}
+                        </div>
+
+                        <div className="text-sm text-slate-500">
+                          {new Date(win.wonAt).toLocaleDateString()}
+                        </div>
+
+                        <div>
+                          <span className={`inline-block rounded-full px-3 py-1 text-sm font-semibold ${STATUS_STYLES[win.status]}`}>
+                            {win.status}
+                          </span>
+                        </div>
+
+                        <div className="sm:text-right">
+                          {win.hasPdf ? (
+                            <button
+                              type="button"
+                              onClick={() => void downloadPdf(win)}
+                              disabled={downloading === win.id}
+                              className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-[#2F6ED8] px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-[#245BB8] disabled:opacity-60"
+                            >
+                              <Download aria-hidden="true" className="h-4 w-4" />
+                              {downloading === win.id ? "Downloading…" : "Download PDF"}
+                            </button>
+                          ) : (
+                            <span className="hidden text-sm text-slate-400 sm:inline">None</span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {wins.length > PRIZES_SHOWN && (
+                    <div className="mt-4 text-center">
+                      <button type="button" onClick={() => setShowAllPrizes((open) => !open)} className="rounded-full border border-[#2F6ED8] px-5 py-2 text-sm font-bold text-[#2F6ED8] hover:bg-blue-50">
+                        {showAllPrizes ? "Show fewer" : `View all ${wins.length} prizes`}
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </Panel>
           </div>
@@ -277,6 +384,6 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
-    </ProtectedRoute>
+    </Guard>
   );
 }
