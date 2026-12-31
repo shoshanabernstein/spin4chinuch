@@ -27,7 +27,6 @@ import {
 type Win = {
   id: number;
   prize: string;
-  sponsor: string | null;
   wonAt: string;
   status: "Delivered" | "Pending" | "Cancelled";
   hasPdf: boolean;
@@ -44,12 +43,12 @@ const PRIZES_SHOWN = 5;
 
 /** Sample prizes for practice mode (local computer only, add ?practice to the address). */
 const PRACTICE_PRIZES: Win[] = [
-  { id: -1, prize: "$100 Gemberry Gift Card", sponsor: "Gemberry", wonAt: "2026-12-28T15:00:00Z", status: "Delivered", hasPdf: true },
-  { id: -2, prize: "Full Face by Mimi Mizrachi", sponsor: "Mimi Mizrachi", wonAt: "2026-12-24T19:30:00Z", status: "Pending", hasPdf: false },
-  { id: -3, prize: "$5 Target Gift Card", sponsor: "Target", wonAt: "2026-12-20T17:10:00Z", status: "Delivered", hasPdf: true },
-  { id: -4, prize: "Massage by Devorah", sponsor: "Devorah", wonAt: "2026-12-15T21:45:00Z", status: "Delivered", hasPdf: false },
-  { id: -5, prize: "$36 Rita's Gift Card", sponsor: "Rita's", wonAt: "2026-12-10T14:20:00Z", status: "Delivered", hasPdf: true },
-  { id: -6, prize: "$5 CVS Gift Card", sponsor: "CVS", wonAt: "2026-12-06T16:05:00Z", status: "Delivered", hasPdf: true },
+  { id: -1, prize: "$100 Gemberry Gift Card", wonAt: "2026-12-28T15:00:00Z", status: "Delivered", hasPdf: true },
+  { id: -2, prize: "Full Face by Mimi Mizrachi", wonAt: "2026-12-24T19:30:00Z", status: "Pending", hasPdf: false },
+  { id: -3, prize: "$5 Target Gift Card", wonAt: "2026-12-20T17:10:00Z", status: "Delivered", hasPdf: true },
+  { id: -4, prize: "Massage by Devorah", wonAt: "2026-12-15T21:45:00Z", status: "Delivered", hasPdf: false },
+  { id: -5, prize: "$36 Rita's Gift Card", wonAt: "2026-12-10T14:20:00Z", status: "Delivered", hasPdf: true },
+  { id: -6, prize: "$5 CVS Gift Card", wonAt: "2026-12-06T16:05:00Z", status: "Delivered", hasPdf: true },
 ];
 
 export default function DashboardPage() {
@@ -329,7 +328,6 @@ export default function DashboardPage() {
                       >
                         <div>
                           <p className="font-semibold text-[#142A52]">{win.prize}</p>
-                          {win.sponsor && <p className="text-sm text-slate-500">From {win.sponsor}</p>}
                         </div>
 
                         <div className="text-sm text-slate-500">
