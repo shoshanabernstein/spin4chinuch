@@ -17,6 +17,7 @@ import {
 
 import { useAuth } from "@/components/AuthProvider";
 import PrizeWheel, { WHEEL_REVEAL_SECONDS, WHEEL_SLOW_START_SECONDS } from "@/components/PrizeWheel/PrizeWheel";
+import { discountSlice } from "@/lib/discount-slices";
 import WinnersFeed from "@/components/spin/WinnersFeed";
 import { supabase } from "@/lib/supabase";
 
@@ -294,7 +295,7 @@ export default function SpinPage() {
       await new Promise((resolve) => setTimeout(resolve, 250));
       const pick = outcomes[Math.floor(Math.random() * outcomes.length)];
       response = new Response(null, { status: 200 });
-      data = { success: true, outcomeId: pick.id, outcomeLabel: pick.label, won: Boolean(pick.prize_id), spinAgain: /spin again/i.test(pick.label), remainingSpins, winner: { prize: { name: pick.label } } };
+      data = { success: true, outcomeId: pick.id, outcomeLabel: pick.label, won: Boolean(pick.prize_id), spinAgain: /spin again/i.test(pick.label), remainingSpins, winner: { prize: { name: pick.label } }, discountAwardCents: discountSlice(pick.label)?.cents ?? 0 };
     } else try {
       const requestId = localStorage.getItem(storageKey) ?? crypto.randomUUID();
       localStorage.setItem(storageKey, requestId);

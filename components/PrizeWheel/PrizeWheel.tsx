@@ -7,6 +7,7 @@ import WheelSlice from "./WheelSlice";
 import WheelLabel from "./WheelLabel";
 import Pointer from "./Pointer";
 import { getPrizeDisplay } from "@/lib/prize-display";
+import { discountSlice } from "@/lib/discount-slices";
 import { crossedWheelBoundary } from "@/lib/wheel-feedback";
 
 type Prize = {
@@ -201,7 +202,7 @@ export default function PrizeWheel({
                 radius={RADIUS}
                 startAngle={index * angle}
                 endAngle={(index + 1) * angle}
-                gradientIndex={prize.label === "?" ? 1 : prize.prize_id ? index % COLORS.length : COLORS.length}
+                gradientIndex={prize.label === "?" || discountSlice(prize.label) ? 1 : prize.prize_id ? index % COLORS.length : COLORS.length}
                 highlighted={highlightIndex === index}
                 dealDelay={index * dealStep}
               />
@@ -214,8 +215,9 @@ export default function PrizeWheel({
                 ? getPrizeDisplay(prize.label, prize.sponsor_name).title
                 : prize.label.trim().toLowerCase() === "try again"
                   ? "Better luck next time"
-                  : prize.label === "?" ? "????????" : prize.label}
-              provider={prize.prize_id ? getPrizeDisplay(prize.label, prize.sponsor_name).provider : null}
+                  : prize.label === "?" ? "????????"
+                  : discountSlice(prize.label) ? discountSlice(prize.label)!.label.replace(" off", " OFF") : prize.label}
+              provider={prize.prize_id ? getPrizeDisplay(prize.label, prize.sponsor_name).provider : discountSlice(prize.label) ? "Your next spins" : null}
               angle={index * angle + angle / 2}
               sliceAngle={angle}
             />
