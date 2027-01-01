@@ -192,17 +192,17 @@ export default function PromoCodesPage() {
               <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className={input} />
             </label>
             <label className="block font-bold text-[#142A52]">Name for this group <span className="font-normal text-slate-400">(optional, just for you)</span>
-              <input type="text" value={batchName} onChange={e => setBatchName(e.target.value)} placeholder="Chanukah thank-you" className={input} />
+              <input type="text" value={batchName} onChange={e => setBatchName(e.target.value)} className={input} />
             </label>
           </div>
 
           <label className="mt-5 block font-bold text-[#142A52]">Email addresses <span className="font-normal text-slate-400">(one per line, or paste a list)</span>
-            <textarea value={emails} onChange={e => setEmails(e.target.value)} rows={5} placeholder={"rivka@example.com\ndovid@example.com"} className={`${input} font-mono text-sm`} />
+            <textarea value={emails} onChange={e => setEmails(e.target.value)} rows={5} className={`${input} font-mono text-sm`} />
           </label>
           <p className="mt-1 text-sm text-slate-500">{emailList.length} address{emailList.length === 1 ? "" : "es"}. People who unsubscribed from our emails are skipped automatically.</p>
 
           <label className="mt-5 block font-bold text-[#142A52]">Personal note <span className="font-normal text-slate-400">(optional, shows at the top of the email)</span>
-            <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} placeholder="Thank you for supporting Chinuch Yehudi this year." className={input} />
+            <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} className={input} />
           </label>
 
           <div className="mt-6 flex flex-wrap gap-3">
@@ -239,8 +239,8 @@ export default function PromoCodesPage() {
 
           <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
             {([["Codes made", stats.made], ["Emails sent", stats.emailed], ["Used", stats.used], ["Saved by donors", money(stats.saved)]] as const).map(([label, value]) => (
-              <div key={label} className="rounded-2xl bg-slate-50 px-4 py-3">
-                <p className="text-sm font-semibold text-slate-500">{label}</p>
+              <div key={label} className="rounded-2xl border border-[#E8D9A8] bg-[#FAF7F0] px-4 py-3">
+                <p className="text-sm font-semibold text-[#8A6D1F]">{label}</p>
                 <p className="text-2xl font-black text-[#142A52]">{value}</p>
               </div>
             ))}
