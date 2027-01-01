@@ -13,7 +13,8 @@ import { useSpinAvailability } from "@/components/useSpinAvailability";
 import { supabase } from "@/lib/supabase";
 import BuySpinsHero from "@/components/buy-spins/BuySpinsHero";
 import SpinSelectorPanel from "@/components/buy-spins/SpinSelectorPanel";
-import OrderSummary from "@/components/buy-spins/OrderSummary";
+import OrderSummary, { formatDollars } from "@/components/buy-spins/OrderSummary";
+import type { AppliedPromo } from "@/components/buy-spins/PromoCodeBox";
 import PrizeCarousel from "@/components/buy-spins/PrizeCarousel";
 import ReferralCard from "@/components/buy-spins/ReferralCard";
 import StripeCheckout from "@/components/buy-spins/StripeCheckout";
@@ -57,9 +58,39 @@ export default function BuySpinsPage() {
     return () => clearTimeout(timer);
   }, []);
 
-  const subtotal = getSpinOrderAmount(quantity, packageId) / 100;
-  const discount = Math.min(subtotal, discounts.balanceCents / 100);
-  const total = subtotal - discount;
+  const [promo, setPromo] = useState<AppliedPromo | null>(null);
+
+  // Same math as the server (create_discount_quote): the promo percent comes off first, then the discount balance.
+  const subtotalCents = getSpinOrderAmount(quantity, packageId);
+  const promoCents = promo ? Math.floor((subtotalCents * promo.percent) / 100) : 0;
+  const balanceCents = Math.min(discounts.balanceCents, subtotalCents - promoCents);
+  const subtotal = subtotalCents / 100;
+  const promoDiscount = promoCents / 100;
+  const discount = (promoCents + balanceCents) / 100;
+  const total = (subtotalCents - promoCents - balanceCents) / 100;
+
+  async function applyPromo(code: string) {
+    if (practice) {
+      if (!/^SPIN-[A-Z0-9]{5}$/.test(code)) return "Promo codes look like SPIN-AB2CD. Check the code and try again.";
+      setPromo({ code, percent: 20 });
+      return null;
+    }
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return "Please sign in first, with the email address the code was sent to.";
+    try {
+      const res = await fetch("/api/promo-codes/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json();
+      if (!res.ok) return data.error || "That promo code didn't work.";
+      setPromo({ code: data.code, percent: data.percent });
+      return null;
+    } catch {
+      return "Unable to check that code right now. Please try again.";
+    }
+  }
 
   useEffect(() => {
     async function fetchPrizes() {
@@ -135,7 +166,7 @@ export default function BuySpinsPage() {
         return;
       }
 
-      const draftKey = `checkout-request/${user.id}/${packageId}/${quantity}`;
+      const draftKey = `checkout-request/${user.id}/${packageId}/${quantity}${promo ? `/${promo.code}` : ""}`;
       let checkoutRequestId = localStorage.getItem(draftKey);
       if (!checkoutRequestId) { checkoutRequestId = crypto.randomUUID(); localStorage.setItem(draftKey, checkoutRequestId); }
       const res = await fetch("/api/create-payment-intent", {
@@ -148,6 +179,7 @@ export default function BuySpinsPage() {
           quantity,
           packageId,
           checkoutRequestId,
+          ...(promo ? { promoCode: promo.code } : {}),
         }),
       });
 
@@ -157,7 +189,8 @@ export default function BuySpinsPage() {
         localStorage.removeItem(draftKey); router.replace("/spin"); return;
       }
       if (!res.ok || !data.clientSecret) {
-        if (res.status === 409) localStorage.removeItem(draftKey);
+        if (res.status === 409 || data.promoError) localStorage.removeItem(draftKey);
+        if (data.promoError) setPromo(null);
         throw new Error(data.error || "Unable to start checkout.");
       }
       if (data.amount !== Math.round(total * 100) || data.quantity !== quantity || data.packageId !== packageId) {
@@ -215,6 +248,10 @@ export default function BuySpinsPage() {
               subtotal={subtotal}
               discount={discount}
               discountBalance={discounts.balanceCents / 100}
+              promo={promo}
+              promoDiscount={promoDiscount}
+              onApplyPromo={applyPromo}
+              onRemovePromo={() => setPromo(null)}
               loading={loading}
               purchaseBlockedLabel={discounts.loading ? "Checking discount..." : discounts.error ? "Discount unavailable; refresh to retry" : sales.remaining === 0 ? "Sold out" : sales.remaining === null ? (sales.unavailable ? "Sales unavailable" : "Checking availability…") : quantity > sales.remaining ? `Only ${sales.remaining} spins remain` : undefined}
               onStartCheckout={requestCheckout}
@@ -318,7 +355,7 @@ export default function BuySpinsPage() {
                     </span>
 
                     <span className="text-2xl font-black text-[#C9A44D]">
-                      ${total}
+                      ${formatDollars(total)}
                     </span>
 
                   </div>

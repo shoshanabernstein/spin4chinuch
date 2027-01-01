@@ -12,6 +12,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [authorized, setAuthorized] = useState<boolean | null>(null);
 
   useEffect(() => {
+    // Local preview only: /admin/promo-codes?practice shows sample data without signing in.
+    if (process.env.NODE_ENV === "development" && window.location.pathname === "/admin/promo-codes" && new URLSearchParams(window.location.search).has("practice")) {
+      // Reading the URL has to wait until the page is in the browser.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setAuthorized(true);
+      return;
+    }
     if (authLoading) return;
     if (!user) {
       router.replace("/login?redirect=/admin");
