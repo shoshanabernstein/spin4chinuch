@@ -35,7 +35,7 @@ export async function sendPromoEmails(rows: PromoRow[]) {
     const { data, error } = await resend.batch.send(chunk.map(row => {
       const links = unsubscribeLinks(row.email);
       const { subject, text, html } = promoEmailContent({
-        code: row.code, percent: row.percent, expiresAt: row.expires_at, note: row.note, email: row.email,
+        code: row.code, percent: row.percent, note: row.note, email: row.email,
         unsubscribeUrl: links.pageUrl, siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
       });
       return {

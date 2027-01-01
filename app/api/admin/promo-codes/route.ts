@@ -5,18 +5,9 @@ import { newPromoCode, normalizeEmail, sendPromoEmails, type PromoRow } from "@/
 
 const MAX_PER_BATCH = 200;
 const EMAIL_PATTERN = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+// Codes don't expire. The database needs a date, so new codes get one far in the future.
+const NO_EXPIRY = "2099-12-31T23:59:59Z";
 const COLUMNS = "id,code,email,percent,expires_at,batch_name,note,active,created_at,emailed_at,used_at,saved_cents";
-
-/** End of the chosen day in New York time, as an ISO timestamp. */
-function endOfDayNewYork(date: string) {
-  // Try both possible offsets (EST -05:00 / EDT -04:00) and keep the one that is still that date in New York.
-  for (const offset of ["-05:00", "-04:00"]) {
-    const t = new Date(`${date}T23:59:59${offset}`);
-    const ny = t.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-    if (ny === date) return t.toISOString();
-  }
-  return new Date(`${date}T23:59:59-05:00`).toISOString();
-}
 
 export async function GET(req: Request) {
   const auth = await requireAdmin(req);
@@ -32,14 +23,11 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireAdmin(req);
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
-  const body = (await req.json().catch(() => ({}))) as { percent?: unknown; expiresOn?: unknown; batchName?: unknown; note?: unknown; emails?: unknown; send?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { percent?: unknown; batchName?: unknown; note?: unknown; emails?: unknown; send?: unknown };
 
   const percent = Number(body.percent);
   if (!Number.isInteger(percent) || percent < 1 || percent > 100) return NextResponse.json({ error: "Percent off must be a whole number from 1 to 100." }, { status: 400 });
-  const expiresOn = typeof body.expiresOn === "string" ? body.expiresOn : "";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn)) return NextResponse.json({ error: "Choose the last day the codes work." }, { status: 400 });
-  const expiresAt = endOfDayNewYork(expiresOn);
-  if (new Date(expiresAt) < new Date()) return NextResponse.json({ error: "The last day can't be in the past." }, { status: 400 });
+  const expiresAt = NO_EXPIRY;
   const batchName = typeof body.batchName === "string" ? body.batchName.trim().slice(0, 100) || null : null;
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 1500) || null : null;
   const send = body.send !== false;

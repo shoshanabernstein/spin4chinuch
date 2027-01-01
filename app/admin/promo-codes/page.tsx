@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { supabase } from "@/lib/supabase";
-import { promoEmailContent, promoEndLabel } from "@/lib/promo-email";
+import { promoEmailContent } from "@/lib/promo-email";
 
 type PromoCode = {
   id: number; code: string; email: string; percent: number; expires_at: string; batch_name: string | null; note: string | null;
@@ -37,10 +37,6 @@ function shortDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric" });
 }
 
-function defaultEndDate() {
-  return new Date(Date.now() + 14 * 86400000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-}
-
 function statusOf(code: PromoCode) {
   if (code.used_at) return { label: "Used", style: "bg-emerald-100 text-emerald-800" };
   if (!code.active) return { label: "Turned off", style: "bg-slate-200 text-slate-600" };
@@ -58,7 +54,6 @@ export default function PromoCodesPage() {
   const [loaded, setLoaded] = useState(false);
   const [notSetUp, setNotSetUp] = useState(false);
   const [percent, setPercent] = useState("20");
-  const [endDate, setEndDate] = useState(defaultEndDate);
   const [batchName, setBatchName] = useState("");
   const [emails, setEmails] = useState("");
   const [note, setNote] = useState("");
@@ -90,9 +85,8 @@ export default function PromoCodesPage() {
   const emailList = useMemo(() => splitEmails(emails), [emails]);
   const percentNumber = Number(percent);
   const percentValid = Number.isInteger(percentNumber) && percentNumber >= 1 && percentNumber <= 100;
-  const endIso = endDate ? new Date(`${endDate}T23:59:59-05:00`).toISOString() : new Date().toISOString();
   const preview = promoEmailContent({
-    code: "SPIN-AB2CD", percent: percentValid ? percentNumber : 0, expiresAt: endIso, note,
+    code: "SPIN-AB2CD", percent: percentValid ? percentNumber : 0, note,
     email: emailList[0] || "friend@example.com", unsubscribeUrl: "#",
   });
 
@@ -118,7 +112,7 @@ export default function PromoCodesPage() {
     }
     setBusy(true);
     try {
-      const body = await promoRequest({ method: "POST", body: JSON.stringify({ percent: percentNumber, expiresOn: endDate, batchName, note, emails, send }) });
+      const body = await promoRequest({ method: "POST", body: JSON.stringify({ percent: percentNumber, batchName, note, emails, send }) });
       const parts = [`${body.created} code${body.created === 1 ? "" : "s"} made`];
       if (send) parts.push(`${body.emailed} email${body.emailed === 1 ? "" : "s"} sent`);
       if (body.skipped?.length) parts.push(`${body.skipped.length} skipped (unsubscribed)`);
@@ -181,15 +175,12 @@ export default function PromoCodesPage() {
           <h2 className="text-2xl font-black text-[#142A52]">Make new codes</h2>
           <p className="mt-1 text-slate-500">Each email address gets its own code. A code works once, only for the account with that email address.</p>
 
-          <div className="mt-6 grid gap-5 md:grid-cols-3">
+          <div className="mt-6 grid gap-5 md:grid-cols-2">
             <label className="block font-bold text-[#142A52]">Percent off
               <div className="relative">
                 <input type="number" min={1} max={100} value={percent} onChange={e => setPercent(e.target.value)} className={`${input} pr-10`} />
                 <span className="pointer-events-none absolute right-4 top-1/2 mt-0.5 -translate-y-1/2 font-bold text-slate-400">%</span>
               </div>
-            </label>
-            <label className="block font-bold text-[#142A52]">Code works until
-              <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className={input} />
             </label>
             <label className="block font-bold text-[#142A52]">Name for this group <span className="font-normal text-slate-400">(optional, just for you)</span>
               <input type="text" value={batchName} onChange={e => setBatchName(e.target.value)} className={input} />
@@ -258,7 +249,7 @@ export default function PromoCodesPage() {
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-[#142A52]">{code.email}</p>
                       <p className="text-sm text-slate-500">
-                        {code.percent}% off &middot; works until {promoEndLabel(code.expires_at)}
+                        {code.percent}% off
                         {code.batch_name ? <> &middot; {code.batch_name}</> : null}
                         {" "}&middot; {code.emailed_at ? `emailed ${shortDate(code.emailed_at)}` : "not emailed"}
                         {code.used_at ? <> &middot; used {shortDate(code.used_at)}, saved {money(code.saved_cents ?? 0)}</> : null}
